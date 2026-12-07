@@ -69,7 +69,12 @@ const dockWidth = ref(readNumberPref(dockWidthKey, 290, 220, 520))
 const layersHeight = ref(readNumberPref(layersHeightKey, 230, 120, 520))
 
 watch(theme, (next) => {
-  document.documentElement.dataset.theme = next
+  const root = document.documentElement
+  root.dataset.theme = next
+  const windowColor = getComputedStyle(root).getPropertyValue('--panel-header').trim()
+  if (windowColor) {
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', windowColor)
+  }
   try {
     localStorage.setItem(themeKey, next)
   } catch {

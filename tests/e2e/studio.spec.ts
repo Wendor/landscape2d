@@ -6,11 +6,20 @@ import { serializeProject } from '../../src/storage/format'
 
 test('switches Dark/Light Studio theme and persists the choice across reload', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await page.getByRole('button', { name: 'Переключить тему' }).click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  const root = page.locator('html')
+  const windowTheme = page.locator('meta[name="theme-color"]')
+  const toggle = page.getByRole('button', { name: 'Переключить тему' })
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  await expect(windowTheme).toHaveAttribute('content', '#323232')
+  await toggle.click()
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await expect(windowTheme).toHaveAttribute('content', '#e4e7eb')
   await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await expect(windowTheme).toHaveAttribute('content', '#e4e7eb')
+  await toggle.click()
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+  await expect(windowTheme).toHaveAttribute('content', '#323232')
 })
 
 test('quantizes drawn lines strictly to the chosen snap step on canvas', async ({ page }) => {

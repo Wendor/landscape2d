@@ -14,8 +14,8 @@ export default defineConfig({
         description: 'Редактор ландшафтных планов с экспортом в PDF',
         lang: 'ru',
         display: 'standalone',
-        theme_color: '#eaf0e8',
-        background_color: '#eaf0e8',
+        theme_color: '#323232',
+        background_color: '#1e1e1e',
         icons: [
           { src: 'icons/plan-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/plan-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
