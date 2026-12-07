@@ -13,82 +13,103 @@ const props = defineProps<{
   showLabels?: boolean
 }>()
 
-const ticks = computed(() => {
-  const { camera, viewport } = props
-  const topLeft = screenToWorld(camera, { x: 0, y: 0 })
-  const bottomRight = screenToWorld(camera, { x: viewport.width, y: viewport.height })
-  const step = gridStep(camera.scale)
-
-  function axis(min: number, max: number, screenSize: number) {
-    const minor = step / 5
-    const first = Math.ceil(min / minor)
-    const count = Math.min(260, Math.max(0, Math.floor(max / minor) - first + 1))
-    return Array.from({ length: count }, (_, index) => {
-      const tick = first + index
-      return { world: tick * minor, major: tick % 5 === 0 }
-    }).filter(({ world }) => Number.isFinite(world) && screenSize > 0)
-  }
-
-  return {
-    x: axis(topLeft.x, bottomRight.x, viewport.width).map((item) => ({
-      ...item, pixel: worldToScreen(camera, { x: item.world, y: 0 }).x,
-    })),
-    y: axis(bottomRight.y, topLeft.y, viewport.height).map((item) => ({
-      ...item, pixel: worldToScreen(camera, { x: 0, y: item.world }).y,
-    })),
-  }
-})
-
-const snapSubLines = computed(() => {
-  const { camera, viewport, snapStep, showSnapDots } = props
-  if (!showSnapDots || !snapStep || snapStep * camera.scale < 18) return { x: [], y: [] }
-  const topLeft = screenToWorld(camera, { x: 0, y: 0 })
-  const bottomRight = screenToWorld(camera, { x: viewport.width, y: viewport.height })
-  function subAxis(min: number, max: number) {
-    const first = Math.ceil(min / snapStep!)
-    const count = Math.min(180, Math.max(0, Math.floor(max / snapStep!) - first + 1))
-    return Array.from({ length: count }, (_, i) => (first + i) * snapStep!)
-  }
-  return {
-    x: subAxis(topLeft.x, bottomRight.x).map((world) => worldToScreen(camera, { x: world, y: 0 }).x),
-    y: subAxis(bottomRight.y, topLeft.y).map((world) => worldToScreen(camera, { x: 0, y: world }).y),
-  }
-})
-
-const gridPaths = computed(() => {
+const gridGeometry = computed(() => {
   const { width, height } = props.viewport
+  const scale = props.camera.scale
+  if (width <= 0 || height <= 0 || scale <= 0) {
+    return { stepPx: 0, minor: '', major: '' }
+  }
+  const step = gridStep(scale)
+  const stepPx = step * scale
+  const minorPx = stepPx / 5
   const minor: string[] = []
   const major: string[] = []
-  const axis: string[] = []
-  for (const tick of ticks.value.x) {
-    const cmd = `M${tick.pixel} 0V${height}`
-    if (tick.world === 0) axis.push(cmd)
-    else if (tick.major) major.push(cmd)
+  const xCount = Math.min(260, Math.ceil((width + stepPx) / minorPx) + 1)
+  for (let i = 0; i < xCount; i += 1) {
+    const k = i - 5
+    const x = k * minorPx
+    const cmd = `M${x} ${-stepPx}V${height}`
+    if (k % 5 === 0) major.push(cmd)
     else minor.push(cmd)
   }
-  for (const tick of ticks.value.y) {
-    const cmd = `M0 ${tick.pixel}H${width}`
-    if (tick.world === 0) axis.push(cmd)
-    else if (tick.major) major.push(cmd)
+  const yCount = Math.min(260, Math.ceil((height + stepPx) / minorPx) + 1)
+  for (let i = 0; i < yCount; i += 1) {
+    const k = i - 5
+    const y = k * minorPx
+    const cmd = `M${-stepPx} ${y}H${width}`
+    if (k % 5 === 0) major.push(cmd)
     else minor.push(cmd)
   }
-  const snap: string[] = []
-  for (const px of snapSubLines.value.x) snap.push(`M${px} 0V${height}`)
-  for (const py of snapSubLines.value.y) snap.push(`M0 ${py}H${width}`)
-  return {
-    minor: minor.join(''),
-    major: major.join(''),
-    axis: axis.join(''),
-    snap: snap.join(''),
+  return { stepPx, minor: minor.join(''), major: major.join('') }
+})
+
+const gridTransform = computed(() => {
+  const stepPx = gridGeometry.value.stepPx
+  if (stepPx <= 0) return undefined
+  const tx = ((props.camera.offset.x % stepPx) + stepPx) % stepPx
+  const ty = ((props.camera.offset.y % stepPx) + stepPx) % stepPx
+  return `translate(${tx} ${ty})`
+})
+
+const snapGeometry = computed(() => {
+  const { width, height } = props.viewport
+  const { snapStep, showSnapDots } = props
+  const scale = props.camera.scale
+  if (!showSnapDots || !snapStep || snapStep * scale < 18 || width <= 0 || height <= 0) {
+    return { stepPx: 0, path: '' }
   }
+  const stepPx = snapStep * scale
+  const cmds: string[] = []
+  const xCount = Math.min(180, Math.ceil((width + stepPx) / stepPx) + 1)
+  for (let i = 0; i < xCount; i += 1) {
+    cmds.push(`M${(i - 1) * stepPx} ${-stepPx}V${height}`)
+  }
+  const yCount = Math.min(180, Math.ceil((height + stepPx) / stepPx) + 1)
+  for (let i = 0; i < yCount; i += 1) {
+    cmds.push(`M${-stepPx} ${(i - 1) * stepPx}H${width}`)
+  }
+  return { stepPx, path: cmds.join('') }
+})
+
+const snapTransform = computed(() => {
+  const stepPx = snapGeometry.value.stepPx
+  if (stepPx <= 0) return undefined
+  const tx = ((props.camera.offset.x % stepPx) + stepPx) % stepPx
+  const ty = ((props.camera.offset.y % stepPx) + stepPx) % stepPx
+  return `translate(${tx} ${ty})`
+})
+
+const axisPath = computed(() => {
+  const { width, height } = props.viewport
+  if (width <= 0 || height <= 0) return ''
+  const ox = props.camera.offset.x
+  const oy = props.camera.offset.y
+  const cmds: string[] = []
+  if (ox >= 0 && ox <= width) cmds.push(`M${ox} 0V${height}`)
+  if (oy >= 0 && oy <= height) cmds.push(`M0 ${oy}H${width}`)
+  return cmds.join('')
 })
 
 const labels = computed(() => {
   if (!props.showLabels) return { x: [], y: [] }
-  return {
-    x: ticks.value.x.filter((tick) => tick.major && tick.pixel > 28),
-    y: ticks.value.y.filter((tick) => tick.major && tick.pixel > 22),
-  }
+  const { camera, viewport } = props
+  if (viewport.width <= 0 || viewport.height <= 0 || camera.scale <= 0) return { x: [], y: [] }
+  const step = gridStep(camera.scale)
+  const topLeft = screenToWorld(camera, { x: 0, y: 0 })
+  const bottomRight = screenToWorld(camera, { x: viewport.width, y: viewport.height })
+  const xFirst = Math.ceil(topLeft.x / step)
+  const xCount = Math.min(60, Math.max(0, Math.floor(bottomRight.x / step) - xFirst + 1))
+  const x = Array.from({ length: xCount }, (_, index) => {
+    const world = (xFirst + index) * step
+    return { world, pixel: worldToScreen(camera, { x: world, y: 0 }).x }
+  }).filter(({ pixel }) => pixel > 28)
+  const yFirst = Math.ceil(bottomRight.y / step)
+  const yCount = Math.min(60, Math.max(0, Math.floor(topLeft.y / step) - yFirst + 1))
+  const y = Array.from({ length: yCount }, (_, index) => {
+    const world = (yFirst + index) * step
+    return { world, pixel: worldToScreen(camera, { x: 0, y: world }).y }
+  }).filter(({ pixel }) => pixel > 22)
+  return { x, y }
 })
 </script>
 
@@ -98,25 +119,31 @@ const labels = computed(() => {
     class="drawing-grid"
     pointer-events="none"
   >
+    <g :transform="gridTransform">
+      <path
+        v-if="gridGeometry.minor"
+        :d="gridGeometry.minor"
+      />
+      <path
+        v-if="gridGeometry.major"
+        class="grid-major"
+        :d="gridGeometry.major"
+      />
+    </g>
     <path
-      v-if="gridPaths.minor"
-      :d="gridPaths.minor"
-    />
-    <path
-      v-if="gridPaths.major"
-      class="grid-major"
-      :d="gridPaths.major"
-    />
-    <path
-      v-if="gridPaths.axis"
+      v-if="axisPath"
       class="grid-axis"
-      :d="gridPaths.axis"
+      :d="axisPath"
     />
-    <path
-      v-if="gridPaths.snap"
-      class="grid-snap"
-      :d="gridPaths.snap"
-    />
+    <g
+      v-if="snapGeometry.path"
+      :transform="snapTransform"
+    >
+      <path
+        class="grid-snap"
+        :d="snapGeometry.path"
+      />
+    </g>
     <text
       v-for="tick in labels.x"
       :key="`lx${tick.world}`"

@@ -7,6 +7,7 @@ import type { Shape } from '../domain/shapes'
 import type { Camera } from '../editor/camera'
 import { worldToScreen } from '../editor/camera'
 import { splineSegments } from '../geometry/spline'
+import { pathFootprint } from '../geometry/pathFootprint'
 import { scallopedOutline, fixtureLines } from '../render/decorations'
 import { plantLines } from '../render/plantSymbol'
 import { boundsOf, shapeBounds, shapeEdges, shapeVertices } from '../geometry/primitives'
@@ -85,6 +86,24 @@ const curvedPath = computed(() => {
 const walkwayTrace = computed(() => curvedPath.value ?? `M${points.value}`)
 const walkwayWidth = computed(() => (props.pathWidthMm ?? 0) * props.camera.scale)
 const walkwayBorder = computed(() => props.selected ? 2.4 : (props.appearance?.strokeMm ?? .35) * 4)
+const walkwayOpaque = computed(() => props.appearance?.fillEnabled !== false && (props.appearance?.opacity ?? 1) >= 0.999)
+const walkwayFootprintRings = computed(() => {
+  const value = props.shape
+  if (
+    value.kind !== 'line' || !props.pathWidthMm
+    || props.appearance?.fillEnabled === false || walkwayOpaque.value || value.smooth
+  ) return []
+  return pathFootprint(value, props.pathWidthMm)
+})
+const walkwayFootprintPath = computed(() => {
+  if (!walkwayFootprintRings.value.length) return undefined
+  return walkwayFootprintRings.value.map((ring) =>
+    `${ring.map((point, index) => {
+      const s = worldToScreen(props.camera, point)
+      return `${index ? 'L' : 'M'}${s.x} ${s.y}`
+    }).join(' ')} Z`,
+  ).join(' ')
+})
 const walkwayBounds = computed(() => {
   const { min, max } = shapeBounds(props.shape)
   return boundsOf([worldToScreen(props.camera, min), worldToScreen(props.camera, max)])
@@ -151,28 +170,57 @@ const plantMarks = computed(() => {
       v-else-if="shape.kind === 'line' && pathWidthMm"
       class="walkway-mark"
     >
-      <path
-        v-if="appearance?.fillEnabled !== false"
-        :d="walkwayTrace"
-        :stroke-width="walkwayWidth"
-        class="walkway-fill"
-      />
-      <template v-if="walkwayBorder > 0">
-        <defs>
-          <PathOutlineMask
-            :id="outlineMaskId"
-            :trace="walkwayTrace"
-            :bounds="walkwayBounds"
-            :width="walkwayWidth"
-            :border="walkwayBorder"
-          />
-        </defs>
+      <template v-if="walkwayOpaque">
         <path
+          v-if="walkwayBorder > 0"
           :d="walkwayTrace"
           :stroke-width="walkwayWidth + walkwayBorder"
-          :mask="`url(#${outlineMaskId})`"
           class="walkway-border"
         />
+        <path
+          :d="walkwayTrace"
+          :stroke-width="walkwayWidth"
+          class="walkway-fill"
+        />
+      </template>
+      <template v-else-if="walkwayFootprintPath">
+        <path
+          :d="walkwayFootprintPath"
+          fill-rule="evenodd"
+          class="walkway-fill walkway-footprint-fill"
+        />
+        <path
+          v-if="walkwayBorder > 0"
+          :d="walkwayFootprintPath"
+          fill="none"
+          :stroke-width="walkwayBorder / 2"
+          class="walkway-border"
+        />
+      </template>
+      <template v-else>
+        <path
+          v-if="appearance?.fillEnabled !== false"
+          :d="walkwayTrace"
+          :stroke-width="walkwayWidth"
+          class="walkway-fill"
+        />
+        <template v-if="walkwayBorder > 0">
+          <defs>
+            <PathOutlineMask
+              :id="outlineMaskId"
+              :trace="walkwayTrace"
+              :bounds="walkwayBounds"
+              :width="walkwayWidth"
+              :border="walkwayBorder"
+            />
+          </defs>
+          <path
+            :d="walkwayTrace"
+            :stroke-width="walkwayWidth + walkwayBorder"
+            :mask="`url(#${outlineMaskId})`"
+            class="walkway-border"
+          />
+        </template>
       </template>
     </g>
     <path

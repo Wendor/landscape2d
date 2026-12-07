@@ -464,3 +464,47 @@ test('aligns skewed corners, uses unified exit banner, supports cross-layer grou
   expect(stageAfter).not.toBe(stageBefore)
   await expect(drawing.locator('pattern[patternTransform="translate(0 0)"]')).toHaveCount(1)
 })
+
+test('pans zoomed scene via GPU layer transform without rebuilding grid paths or patterns', async ({ page }) => {
+  const project = createProject(20_000, 30_000)
+  project.shapes = [
+    {
+      ...createObject({
+        id: 'lawn-pat',
+        kind: 'rectangle',
+        origin: { x: 2000, y: 2000 },
+        widthMm: 10_000,
+        lengthMm: 12_000,
+        angle: 0,
+      }, 'surfaces'),
+      style: { fill: '#b8d5a2', opacity: 0.85, pattern: 'grid', stroke: '#3d7158', strokeMm: 0.35, strokeType: 'solid' },
+    },
+  ]
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'zoom-pan.landplan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(serializeProject(project)),
+  })
+
+  const drawing = page.getByLabel('Чертёж участка')
+  const zoomIn = page.getByRole('button', { name: 'Увеличить масштаб' })
+  for (let i = 0; i < 6; i += 1) await zoomIn.click()
+  await page.waitForTimeout(200)
+
+  const gridPath = drawing.locator('.drawing-grid path').first()
+  const gridDBefore = await gridPath.getAttribute('d')
+  const stageBefore = await drawing.locator('.world-stage').getAttribute('transform')
+  const sceneLayer = drawing.locator('.canvas-scene-layer')
+
+  const box = (await drawing.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.wheel(36, 24)
+
+  await expect(sceneLayer).toHaveAttribute('style', /translate3d\(-36px, -24px, 0px?\)/u)
+  expect(await gridPath.getAttribute('d')).toBe(gridDBefore)
+  await expect(drawing.locator('pattern[patternTransform="translate(0 0)"]')).toHaveCount(1)
+
+  await expect(drawing.locator('.world-stage')).not.toHaveAttribute('transform', stageBefore ?? '')
+  await expect(sceneLayer).toHaveAttribute('style', /translate3d\(0px, 0px, 0px?\)/u)
+})

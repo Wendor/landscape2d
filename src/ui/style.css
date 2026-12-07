@@ -512,10 +512,46 @@ button:disabled { cursor: default; opacity: .45; }
 .plot-canvas {
   position: absolute;
   inset: 0;
-  display: block;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   user-select: none;
+}
+
+.canvas-layer {
+  position: absolute;
+  display: block;
+  overflow: visible;
+}
+
+.canvas-grid-layer,
+.canvas-overlay-layer {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.canvas-grid-layer {
+  overflow: hidden;
+}
+
+.canvas-scene-layer {
+  will-change: transform;
+}
+
+.canvas-overlay-layer .transform-handle,
+.canvas-overlay-layer .transform-rotate-handle,
+.canvas-overlay-layer .shared-seam,
+.canvas-overlay-layer .edit-vertex,
+.canvas-overlay-layer .bend-handle,
+.canvas-overlay-layer .fillet-handle {
+  pointer-events: auto;
+}
+
+.canvas-overlay-layer .user-guide-hit,
+.canvas-overlay-layer .edge-insert-hit {
+  pointer-events: stroke;
 }
 
 .plot-canvas:focus-visible { outline-offset: -3px; }
@@ -526,7 +562,7 @@ button:disabled { cursor: default; opacity: .45; }
 .drawing-grid line, .drawing-grid path { stroke: var(--grid-minor); stroke-width: 1; fill: none; }
 .drawing-grid .grid-major { stroke: var(--grid-major); }
 .drawing-grid .grid-axis { stroke: var(--grid-axis); }
-.drawing-grid .grid-snap { stroke: var(--grid-snap); stroke-dasharray: 1 3; }
+.drawing-grid .grid-snap { stroke: var(--grid-snap); stroke-opacity: .7; }
 .drawing-grid text { fill: var(--grid-text); font-size: 10px; }
 
 .plot-shape:not(.styled-mark) { fill: var(--plot-fill); fill-opacity: .65; stroke: var(--plot-stroke); stroke-width: 2px; }
@@ -547,6 +583,7 @@ button:disabled { cursor: default; opacity: .45; }
 .walkway-border, .walkway-fill { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .walkway-border { stroke: var(--object-stroke); stroke-opacity: var(--object-stroke-opacity); }
 .walkway-fill { stroke: var(--object-fill); stroke-opacity: var(--object-opacity); }
+.walkway-fill.walkway-footprint-fill { fill: var(--object-fill); fill-opacity: var(--object-opacity); stroke: none; }
 .selected-mark .walkway-border { stroke: var(--accent); stroke-opacity: 1; }
 .plant-symbol { stroke: var(--object-stroke); stroke-width: 1; fill: var(--object-stroke); }
 .placement-preview { opacity: .7; pointer-events: none; }

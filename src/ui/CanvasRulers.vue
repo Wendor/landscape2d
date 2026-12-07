@@ -16,56 +16,73 @@ const emit = defineEmits<{
   startGuide: [axis: 'x' | 'y', event: PointerEvent]
 }>()
 
-const ticks = computed(() => {
-  const { camera, viewport } = props
-  if (viewport.width <= 0 || viewport.height <= 0) return { x: [], y: [] }
-  const topLeft = screenToWorld(camera, { x: 0, y: 0 })
-  const bottomRight = screenToWorld(camera, { x: viewport.width, y: viewport.height })
-  const step = gridStep(camera.scale)
-  const minor = step / 5
-
-  function axis(min: number, max: number) {
-    const first = Math.ceil(min / minor)
-    const count = Math.min(260, Math.max(0, Math.floor(max / minor) - first + 1))
-    return Array.from({ length: count }, (_, index) => {
-      const tick = first + index
-      return { world: tick * minor, major: tick % 5 === 0 }
-    }).filter(({ world }) => Number.isFinite(world))
+const rulerGeometry = computed(() => {
+  const { width, height } = props.viewport
+  const scale = props.camera.scale
+  if (width <= 0 || height <= 0 || scale <= 0) {
+    return { step: 0, stepPx: 0, topMinor: '', topMajor: '', leftMinor: '', leftMajor: '' }
   }
-
-  return {
-    x: axis(topLeft.x, bottomRight.x).map((item) => ({
-      ...item,
-      pixel: worldToScreen(camera, { x: item.world, y: 0 }).x,
-    })),
-    y: axis(bottomRight.y, topLeft.y).map((item) => ({
-      ...item,
-      pixel: worldToScreen(camera, { x: 0, y: item.world }).y,
-    })),
-  }
-})
-
-const rulerPaths = computed(() => {
+  const step = gridStep(scale)
+  const stepPx = step * scale
+  const minorPx = stepPx / 5
   const topMinor: string[] = []
   const topMajor: string[] = []
-  for (const tick of ticks.value.x) {
-    if (tick.major) topMajor.push(`M${tick.pixel} 4V22`)
-    else topMinor.push(`M${tick.pixel} 14V22`)
+  const xCount = Math.min(260, Math.ceil((width + stepPx) / minorPx) + 1)
+  for (let i = 0; i < xCount; i += 1) {
+    const k = i - 5
+    const px = k * minorPx
+    if (k % 5 === 0) topMajor.push(`M${px} 4V22`)
+    else topMinor.push(`M${px} 14V22`)
   }
   const leftMinor: string[] = []
   const leftMajor: string[] = []
-  for (const tick of ticks.value.y) {
-    if (tick.major) leftMajor.push(`M4 ${tick.pixel}H28`)
-    else leftMinor.push(`M18 ${tick.pixel}H28`)
+  const yCount = Math.min(260, Math.ceil((height + stepPx) / minorPx) + 1)
+  for (let i = 0; i < yCount; i += 1) {
+    const k = i - 5
+    const py = k * minorPx
+    if (k % 5 === 0) leftMajor.push(`M4 ${py}H28`)
+    else leftMinor.push(`M18 ${py}H28`)
   }
   return {
+    step,
+    stepPx,
     topMinor: topMinor.join(''),
     topMajor: topMajor.join(''),
     leftMinor: leftMinor.join(''),
     leftMajor: leftMajor.join(''),
-    xLabels: ticks.value.x.filter((tick) => tick.major && tick.pixel > 8 && tick.pixel < props.viewport.width - 24),
-    yLabels: ticks.value.y.filter((tick) => tick.major && tick.pixel > 12 && tick.pixel < props.viewport.height - 8),
   }
+})
+
+const rulerTransforms = computed(() => {
+  const stepPx = rulerGeometry.value.stepPx
+  if (stepPx <= 0) return { x: undefined, y: undefined }
+  const tx = ((props.camera.offset.x % stepPx) + stepPx) % stepPx
+  const ty = ((props.camera.offset.y % stepPx) + stepPx) % stepPx
+  return {
+    x: `translate(${tx} 0)`,
+    y: `translate(0 ${ty})`,
+  }
+})
+
+const rulerLabels = computed(() => {
+  const { camera, viewport } = props
+  const step = rulerGeometry.value.step
+  if (step <= 0 || viewport.width <= 0 || viewport.height <= 0) return { xLabels: [], yLabels: [] }
+  const topLeft = screenToWorld(camera, { x: 0, y: 0 })
+  const bottomRight = screenToWorld(camera, { x: viewport.width, y: viewport.height })
+  const xFirst = Math.ceil(topLeft.x / step)
+  const xCount = Math.min(60, Math.max(0, Math.floor(bottomRight.x / step) - xFirst + 1))
+  const xLabels = Array.from({ length: xCount }, (_, index) => {
+    const world = (xFirst + index) * step
+    return { world, pixel: worldToScreen(camera, { x: world, y: 0 }).x }
+  }).filter(({ pixel }) => pixel > 8 && pixel < viewport.width - 24)
+  const yFirst = Math.ceil(bottomRight.y / step)
+  const yCount = Math.min(60, Math.max(0, Math.floor(topLeft.y / step) - yFirst + 1))
+  const yLabels = Array.from({ length: yCount }, (_, index) => {
+    const world = (yFirst + index) * step
+    return { world, pixel: worldToScreen(camera, { x: 0, y: world }).y }
+  }).filter(({ pixel }) => pixel > 12 && pixel < viewport.height - 8)
+  return { xLabels, yLabels }
 })
 
 const cursorScreen = computed(() => props.cursorWorld
@@ -86,17 +103,19 @@ const cursorScreen = computed(() => props.cursorWorld
     @pointerdown.prevent="emit('startGuide', 'y', $event)"
   >
     <title>Потяните вниз для создания горизонтальной направляющей</title>
-    <path
-      v-if="rulerPaths.topMinor"
-      :d="rulerPaths.topMinor"
-    />
-    <path
-      v-if="rulerPaths.topMajor"
-      class="ruler-major"
-      :d="rulerPaths.topMajor"
-    />
+    <g :transform="rulerTransforms.x">
+      <path
+        v-if="rulerGeometry.topMinor"
+        :d="rulerGeometry.topMinor"
+      />
+      <path
+        v-if="rulerGeometry.topMajor"
+        class="ruler-major"
+        :d="rulerGeometry.topMajor"
+      />
+    </g>
     <text
-      v-for="tick in rulerPaths.xLabels"
+      v-for="tick in rulerLabels.xLabels"
       :key="`rx${tick.world}`"
       :x="tick.pixel + 3"
       y="11"
@@ -118,17 +137,19 @@ const cursorScreen = computed(() => props.cursorWorld
     @pointerdown.prevent="emit('startGuide', 'x', $event)"
   >
     <title>Потяните вправо для создания вертикальной направляющей</title>
-    <path
-      v-if="rulerPaths.leftMinor"
-      :d="rulerPaths.leftMinor"
-    />
-    <path
-      v-if="rulerPaths.leftMajor"
-      class="ruler-major"
-      :d="rulerPaths.leftMajor"
-    />
+    <g :transform="rulerTransforms.y">
+      <path
+        v-if="rulerGeometry.leftMinor"
+        :d="rulerGeometry.leftMinor"
+      />
+      <path
+        v-if="rulerGeometry.leftMajor"
+        class="ruler-major"
+        :d="rulerGeometry.leftMajor"
+      />
+    </g>
     <text
-      v-for="tick in rulerPaths.yLabels"
+      v-for="tick in rulerLabels.yLabels"
       :key="`ry${tick.world}`"
       x="11"
       :y="tick.pixel"

@@ -127,13 +127,13 @@ const emit = defineEmits<{
 }>()
 
 const field = ref<HTMLElement>()
-const svg = ref<SVGSVGElement>()
+const canvasSurface = ref<HTMLElement>()
 const viewport = ref<Viewport>({ width: 0, height: 0 })
 const zoom = ref(1)
 const camera = ref<Camera>({ scale: 1, offset: { x: 0, y: 0 } })
-const committedScale = ref(1)
+const committedCamera = ref<Camera>({ scale: 1, offset: { x: 0, y: 0 } })
 const patternScope = useId()
-let scaleCommitTimer: ReturnType<typeof setTimeout> | undefined
+let cameraCommitTimer: ReturnType<typeof setTimeout> | undefined
 const spaceHeld = ref(false)
 const drag = ref<{ id: number; pointer: Point; offset: Point }>()
 const pannable = computed(() => props.panMode || spaceHeld.value)
@@ -243,20 +243,48 @@ const plotAppearance = computed<ShapeStyle | undefined>(() => {
   }
 })
 
+const sceneMargin = computed(() => props.preview ? 0 : 256)
+
 const stageCamera = computed<Camera>(() => ({
-  scale: committedScale.value,
+  scale: committedCamera.value.scale,
   offset: { x: 0, y: 0 },
 }))
 
-const stageTransform = computed(() => {
-  const ratio = committedScale.value > 0 ? camera.value.scale / committedScale.value : 1
-  if (Math.abs(ratio - 1) < 1e-6) {
-    return `translate(${camera.value.offset.x} ${camera.value.offset.y})`
+const stageTransform = computed(() =>
+  `translate(${committedCamera.value.offset.x} ${committedCamera.value.offset.y})`,
+)
+
+const sceneLayerDelta = computed(() => {
+  const ratio = committedCamera.value.scale > 0 ? camera.value.scale / committedCamera.value.scale : 1
+  return {
+    tx: camera.value.offset.x - committedCamera.value.offset.x * ratio,
+    ty: camera.value.offset.y - committedCamera.value.offset.y * ratio,
+    ratio,
   }
-  return `translate(${camera.value.offset.x} ${camera.value.offset.y}) scale(${ratio})`
 })
 
-const stagePatternStep = computed(() => Math.max(4, 600 * committedScale.value))
+const sceneViewBox = computed(() => {
+  const m = sceneMargin.value
+  return `${-m} ${-m} ${viewport.value.width + m * 2} ${viewport.value.height + m * 2}`
+})
+
+const sceneLayerStyle = computed(() => {
+  const m = sceneMargin.value
+  const { tx, ty, ratio } = sceneLayerDelta.value
+  const transform = Math.abs(ratio - 1) < 1e-6
+    ? `translate3d(${tx}px, ${ty}px, 0)`
+    : `translate3d(${tx}px, ${ty}px, 0) scale(${ratio})`
+  return {
+    left: `${-m}px`,
+    top: `${-m}px`,
+    width: `${viewport.value.width + m * 2}px`,
+    height: `${viewport.value.height + m * 2}px`,
+    transformOrigin: `${m}px ${m}px`,
+    transform,
+  }
+})
+
+const stagePatternStep = computed(() => Math.max(4, Math.round(600 * committedCamera.value.scale)))
 
 function patternStyleKey(style: ShapeStyle) {
   return `${style.pattern}|${style.fill}|${style.stroke}`
@@ -725,13 +753,13 @@ const automaticLabels = computed(() => {
   const objects: Array<{ id: string; x: number; y: number; fontSize: number; lines: string[] }> = []
   const edges: Array<{ key: string; x: number; y: number; fontSize: number; text: string }> = []
   if (!props.notesVisible) return { objects, edges }
-  const screen = (point: Point) => worldToScreen(camera.value, point)
+  const screen = (point: Point) => worldToScreen(stageCamera.value, point)
   const shapeScreen = (point: Point, id: string) => {
     const gesture = selectDrag.value
     const delta = gesture?.moving.includes(id) ? gesture.delta : undefined
     return screen(delta ? { x: point.x + delta.x, y: point.y + delta.y } : point)
   }
-  const textScale = (props.scaleDenominator ?? 200) * camera.value.scale
+  const textScale = (props.scaleDenominator ?? 200) * stageCamera.value.scale
   const reserve = createLabelPlacement(
     renderedAnnotations.value.map((note) => annotationLabelBounds(note, screen, textScale, measureLabel, true)), measureLabel,
   )
@@ -755,7 +783,7 @@ const automaticLabels = computed(() => {
   }
   for (const { shape, size, persistent } of sources.values()) {
     for (const label of edgeLabels(shape)) {
-      if (!persistent && label.length * camera.value.scale < Math.max(24, measureLabel(label.text, size))) continue
+      if (!persistent && label.length * stageCamera.value.scale < Math.max(24, measureLabel(label.text, size))) continue
       const position = placeEdgeLabel(label, (point) => shapeScreen(point, shape.id), size, reserve, persistent)
       if (position) edges.push({ key: label.key, ...position, fontSize: size, text: label.text })
     }
@@ -763,23 +791,34 @@ const automaticLabels = computed(() => {
   return { objects, edges }
 })
 
-function scheduleScaleCommit(immediate = false) {
-  clearTimeout(scaleCommitTimer)
-  const ratio = committedScale.value > 0 ? camera.value.scale / committedScale.value : 0
-  if (immediate || ratio < 0.5 || ratio > 2) {
-    committedScale.value = camera.value.scale
+function commitCamera() {
+  committedCamera.value = {
+    scale: camera.value.scale,
+    offset: { ...camera.value.offset },
+  }
+}
+
+function scheduleCameraCommit(immediate = false) {
+  clearTimeout(cameraCommitTimer)
+  const { tx, ty, ratio } = sceneLayerDelta.value
+  const limit = Math.max(0, sceneMargin.value - 24)
+  if (
+    immediate || props.preview || ratio < 0.5 || ratio > 2
+    || Math.abs(tx) > limit || Math.abs(ty) > limit
+  ) {
+    commitCamera()
     return
   }
-  scaleCommitTimer = setTimeout(() => {
-    committedScale.value = camera.value.scale
-  }, 100)
+  cameraCommitTimer = setTimeout(() => {
+    commitCamera()
+  }, 120)
 }
 
 function fit() {
   if (viewport.value.width <= 0 || viewport.value.height <= 0) return
   camera.value = fitCamera(props.plot, viewport.value)
   zoom.value = 1
-  scheduleScaleCommit(true)
+  scheduleCameraCommit(true)
 }
 
 watch(() => props.plot.id, () => fit())
@@ -796,6 +835,7 @@ onMounted(() => {
     const hadSize = viewport.value.width > 0 && viewport.value.height > 0
     viewport.value = { width: entry.contentRect.width, height: entry.contentRect.height }
     if (!hadSize) fit()
+    else scheduleCameraCommit(true)
   })
   observer.observe(element)
   window.addEventListener('keydown', onKeyDown)
@@ -809,15 +849,15 @@ onUnmounted(() => {
   window.removeEventListener('keyup', onKeyUp)
   window.removeEventListener('blur', resetSpace)
   stopWindowGuideListeners()
-  clearTimeout(scaleCommitTimer)
+  clearTimeout(cameraCommitTimer)
   if (wheelFrame) cancelAnimationFrame(wheelFrame)
   if (panDragFrame) cancelAnimationFrame(panDragFrame)
 })
 
 function updateGuideFromClient(clientX: number, clientY: number, altKey: boolean) {
   const current = guideDrag.value
-  if (!current || !svg.value) return
-  const bounds = svg.value.getBoundingClientRect()
+  if (!current || !canvasSurface.value) return
+  const bounds = canvasSurface.value.getBoundingClientRect()
   const lx = clientX - bounds.left
   const ly = clientY - bounds.top
   const inside = current.axis === 'x' ? lx >= 0 : ly >= 0
@@ -837,7 +877,7 @@ function onWindowGuideEnd(event: PointerEvent) {
   stopWindowGuideListeners()
   guideDrag.value = undefined
   if (!current) return
-  const bounds = svg.value?.getBoundingClientRect()
+  const bounds = canvasSurface.value?.getBoundingClientRect()
   const lx = bounds ? event.clientX - bounds.left : current.screen.x
   const ly = bounds ? event.clientY - bounds.top : current.screen.y
   const inside = current.axis === 'x' ? lx >= 0 : ly >= 0
@@ -856,7 +896,7 @@ function stopWindowGuideListeners() {
 }
 
 function startNewGuide(axis: 'x' | 'y', event: PointerEvent) {
-  if (props.preview || !svg.value || event.button !== 0) return
+  if (props.preview || !canvasSurface.value || event.button !== 0) return
   guideDrag.value = { axis, value: 0, screen: { x: 0, y: 0 }, inside: false }
   updateGuideFromClient(event.clientX, event.clientY, event.altKey)
   window.addEventListener('pointermove', onWindowGuideMove)
@@ -893,7 +933,7 @@ function resetSpace() {
 }
 
 function localPoint(event: MouseEvent): Point {
-  const bounds = svg.value!.getBoundingClientRect()
+  const bounds = canvasSurface.value!.getBoundingClientRect()
   return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
 }
 
@@ -903,7 +943,7 @@ function changeZoom(factor: number, anchor = {
   const next = Math.min(20, Math.max(0.1, zoom.value * factor))
   camera.value = zoomAt(camera.value, anchor, next / zoom.value)
   zoom.value = next
-  scheduleScaleCommit()
+  scheduleCameraCommit()
 }
 
 let wheelGesture: WheelGestureState = { lastTime: -Infinity }
@@ -925,6 +965,7 @@ function flushWheel() {
     }
     pendingPanDx = 0
     pendingPanDy = 0
+    scheduleCameraCommit()
   }
   if (pendingZoomFactor !== 1 && pendingZoomAnchor) {
     const factor = pendingZoomFactor
@@ -1002,15 +1043,15 @@ function leavePointerFocus() {
 }
 
 function onPointerDown(event: PointerEvent) {
-  if (event.button === 1 && !props.preview && !drag.value && svg.value) {
+  if (event.button === 1 && !props.preview && !drag.value && canvasSurface.value) {
     event.preventDefault()
-    svg.value.setPointerCapture(event.pointerId)
+    canvasSurface.value.setPointerCapture(event.pointerId)
     drag.value = { id: event.pointerId, pointer: localPoint(event), offset: camera.value.offset }
     return
   }
-  if (props.preview || drag.value || event.button !== 0 || !svg.value) return
+  if (props.preview || drag.value || event.button !== 0 || !canvasSurface.value) return
   if (pannable.value) {
-    svg.value.setPointerCapture(event.pointerId)
+    canvasSurface.value.setPointerCapture(event.pointerId)
     drag.value = { id: event.pointerId, pointer: localPoint(event), offset: camera.value.offset }
     return
   }
@@ -1023,7 +1064,7 @@ function onPointerDown(event: PointerEvent) {
   if (props.mergeMode) {
     const start = screenToWorld(camera.value, localPoint(event))
     mergeDrag.value = { pointer: event.pointerId, from: start, to: start, moved: false }
-    svg.value.setPointerCapture(event.pointerId)
+    canvasSurface.value.setPointerCapture(event.pointerId)
     return
   }
   if (props.tool === 'rectangle' || props.tool === 'circle' || props.tool === 'ellipse' || props.tool === 'line') {
@@ -1038,7 +1079,7 @@ function onPointerDown(event: PointerEvent) {
       altKey: event.altKey,
       moved: false,
     })
-    svg.value.setPointerCapture(event.pointerId)
+    canvasSurface.value.setPointerCapture(event.pointerId)
     return
   }
   if (props.tool || props.placement || props.annotating || props.measureMode || props.editVertices.length || props.contourMode) return
@@ -1071,11 +1112,11 @@ function onPointerDown(event: PointerEvent) {
     moving,
     moved: false,
   }
-  svg.value.setPointerCapture(event.pointerId)
+  canvasSurface.value.setPointerCapture(event.pointerId)
 }
 
 function startTransformHandle(handle: TransformHandle, event: PointerEvent) {
-  if (pannable.value || event.button !== 0 || !svg.value) return
+  if (pannable.value || event.button !== 0 || !canvasSurface.value) return
   const startWorld = screenToWorld(camera.value, localPoint(event))
   const baseShapes = props.shapes.filter((shape) => props.selected.includes(shape.id))
   const basePlot = props.plot.kind === 'rectangle' ? props.plot : undefined
@@ -1095,11 +1136,11 @@ function startTransformHandle(handle: TransformHandle, event: PointerEvent) {
     baseShapes,
     basePlot,
   })
-  svg.value.setPointerCapture(event.pointerId)
+  canvasSurface.value.setPointerCapture(event.pointerId)
 }
 
 function startNoteDrag(id: string, part: 'body' | 'leader' | 'offset', event: PointerEvent) {
-  if (pannable.value || props.annotating || props.tool || props.placement || !props.notesEditable || event.button !== 0 || !svg.value) return
+  if (pannable.value || props.annotating || props.tool || props.placement || !props.notesEditable || event.button !== 0 || !canvasSurface.value) return
   const startScreen = localPoint(event)
   noteDrag.value = {
     id,
@@ -1113,25 +1154,25 @@ function startNoteDrag(id: string, part: 'body' | 'leader' | 'offset', event: Po
 }
 
 function startVertex(event: PointerEvent, id: string) {
-  if (pannable.value || event.button !== 0 || !svg.value) return
+  if (pannable.value || event.button !== 0 || !canvasSurface.value) return
   event.stopPropagation()
   const position = props.editVertices.find((vertex) => vertex.id === id)
   if (!position) return
   emit('vertex', id)
   const start = localPoint(event)
   pointDrag.value = { id, pointer: event.pointerId, start, originWorld: { ...position }, position, moved: false }
-  svg.value.setPointerCapture(event.pointerId)
+  canvasSurface.value.setPointerCapture(event.pointerId)
 }
 
 function startBend(event: PointerEvent, id: string) {
-  if (pannable.value || event.button !== 0 || !svg.value) return
+  if (pannable.value || event.button !== 0 || !canvasSurface.value) return
   event.stopPropagation()
   bendDrag.value = { id, pointer: event.pointerId, start: localPoint(event) }
-  svg.value.setPointerCapture(event.pointerId)
+  canvasSurface.value.setPointerCapture(event.pointerId)
 }
 
 function startFillet(event: PointerEvent) {
-  if (pannable.value || event.button !== 0 || !svg.value || !filletWidget.value) return
+  if (pannable.value || event.button !== 0 || !canvasSurface.value || !filletWidget.value) return
   event.stopPropagation()
   filletDrag.value = {
     id: filletWidget.value.id,
@@ -1141,7 +1182,7 @@ function startFillet(event: PointerEvent) {
     dir: filletWidget.value.dir,
     limit: filletWidget.value.limit,
   }
-  svg.value.setPointerCapture(event.pointerId)
+  canvasSurface.value.setPointerCapture(event.pointerId)
 }
 
 function onEdgeHover(edgeId: string, start: Point, end: Point, event: PointerEvent) {
@@ -1165,7 +1206,7 @@ function insertAtEdge(edgeId: string, start: Point, end: Point, event: MouseEven
 }
 
 function onPointerMove(event: PointerEvent) {
-  if (!props.preview && svg.value) {
+  if (!props.preview && canvasSurface.value) {
     const rawWorld = screenToWorld(camera.value, localPoint(event))
     cursorWorld.value = rawWorld
     emit('cursorMove', rawWorld)
@@ -1228,7 +1269,7 @@ function onPointerMove(event: PointerEvent) {
   if (note?.pointer === event.pointerId) {
     const screen = localPoint(event)
     if (note.moved || distance(note.startScreen, screen) >= 4) {
-      if (!note.moved && svg.value) svg.value.setPointerCapture(event.pointerId)
+      if (!note.moved && canvasSurface.value) canvasSurface.value.setPointerCapture(event.pointerId)
       const current = screenToWorld(camera.value, screen)
       const step = !props.free && !event.altKey && props.snapping ? props.snapStep : 0
       const rawDelta = { x: current.x - note.startWorld.x, y: current.y - note.startWorld.y }
@@ -1375,6 +1416,7 @@ function flushPanDrag() {
   if (!pendingDragOffset) return
   camera.value = { ...camera.value, offset: pendingDragOffset }
   pendingDragOffset = undefined
+  scheduleCameraCommit()
 }
 
 function stopDrag(event: PointerEvent) {
@@ -1462,6 +1504,7 @@ function stopDrag(event: PointerEvent) {
       panDragFrame = 0
     }
     flushPanDrag()
+    scheduleCameraCommit(true)
     drag.value = undefined
   }
 
@@ -1503,7 +1546,7 @@ function stopDrag(event: PointerEvent) {
 function stageDragTransform(id: string) {
   const current = selectDrag.value
   return current?.delta && current.moving.includes(id)
-    ? `translate(${current.delta.x * committedScale.value} ${-current.delta.y * committedScale.value})`
+    ? `translate(${current.delta.x * committedCamera.value.scale} ${-current.delta.y * committedCamera.value.scale})`
     : undefined
 }
 
@@ -1585,7 +1628,7 @@ function onContextMenu(event: MouseEvent) {
   const target = event.target instanceof Element ? event.target.closest('[data-shape-id]') : null
   const candidate = target?.getAttribute('data-shape-id') ?? undefined
   const hit = candidate && props.selectable.has(candidate) ? candidate : undefined
-  const worldPoint = svg.value ? screenToWorld(camera.value, localPoint(event)) : undefined
+  const worldPoint = canvasSurface.value ? screenToWorld(camera.value, localPoint(event)) : undefined
   emit('contextMenu', {
     x: event.clientX,
     y: event.clientY,
@@ -1652,16 +1695,16 @@ defineExpose({
         ref="field"
         class="view"
       >
-        <svg
+        <div
           v-if="viewport.width && viewport.height"
-          ref="svg"
+          ref="canvasSurface"
           class="plot-canvas"
+          role="group"
           :class="{
             pannable,
             dragging: drag || pointDrag || bendDrag || filletDrag || transformDrag || noteDrag,
             'drawing-active': tool || annotating || placement || mergeMode || eyedropper || measureMode,
           }"
-          :viewBox="`0 0 ${viewport.width} ${viewport.height}`"
           :tabindex="preview ? undefined : 0"
           :aria-label="preview ? 'Прямоугольник в заданных пропорциях' : 'Чертёж участка'"
           @wheel="onWheel"
@@ -1679,473 +1722,501 @@ defineExpose({
           @pointercancel="stopDrag"
           @lostpointercapture="stopDrag"
         >
-          <DrawingGrid
+          <svg
             v-if="grid"
-            :camera="camera"
-            :viewport="viewport"
-            :snap-step="snapStep"
-            :show-snap-dots="snapping && !free"
-            :show-labels="preview"
-          />
-          <g
-            class="world-stage"
-            :transform="stageTransform"
+            class="canvas-layer canvas-grid-layer"
+            :viewBox="`0 0 ${viewport.width} ${viewport.height}`"
+            aria-hidden="true"
           >
-            <defs v-if="sharedPatterns.size">
-              <ShapePattern
-                v-for="[key, entry] in sharedPatterns"
-                :id="entry.id"
-                :key="key"
-                :style-definition="entry.style"
-                :step="stagePatternStep"
-                :offset-x="0"
-                :offset-y="0"
-              />
-            </defs>
-            <image
-              v-if="backdrop?.visible"
-              class="raster-backdrop"
-              :href="backdrop.dataUrl"
-              :x="backdrop.origin.x * stageCamera.scale"
-              :y="-backdrop.origin.y * stageCamera.scale"
-              :width="backdrop.widthPx * backdrop.mmPerPixel * stageCamera.scale"
-              :height="backdrop.heightPx * backdrop.mmPerPixel * stageCamera.scale"
-              :opacity="backdrop.opacity"
-              :transform="`rotate(${-backdrop.angle} ${backdrop.origin.x * stageCamera.scale} ${-backdrop.origin.y * stageCamera.scale})`"
-              pointer-events="none"
+            <DrawingGrid
+              :camera="camera"
+              :viewport="viewport"
+              :snap-step="snapStep"
+              :show-snap-dots="snapping && !free"
+              :show-labels="preview"
             />
-            <ShapeMark
-              v-if="showPlot"
-
-              :shape="activePlot"
-              :camera="stageCamera"
-              :appearance="plotAppearance"
-              :pattern-id="stagePatternId(plotAppearance)"
-              world-pattern
-              class="plot-shape"
-              :class="{ 'plot-selected': plotSelected }"
-            />
-            <ShapeMark
-              v-for="shape in renderedShapes"
-              :key="shape.id"
-              :shape="shape"
-              :camera="stageCamera"
-              :appearance="shape.style"
-              :pattern-id="stagePatternId(shape.style)"
-              :plant="shape.plant"
-              :symbol="shape.symbol"
-              :path-width-mm="shape.pathWidthMm"
-              world-pattern
-              :selected="selected.includes(shape.id)"
-              :data-shape-id="shape.id"
-              :transform="stageDragTransform(shape.id)"
-            />
-          </g>
-          <g
-            v-if="automaticLabels.objects.length"
-            class="shape-labels-layer"
-            pointer-events="none"
-          >
-            <text
-              v-for="item in automaticLabels.objects"
-              :key="`lbl-${item.id}`"
-              class="shape-auto-label"
-              text-anchor="middle"
-              :x="item.x"
-              :y="item.y"
-              :font-size="item.fontSize"
-            >
-              <tspan
-                v-for="(line, index) in item.lines"
-                :key="index"
-                :x="item.x"
-                :dy="index === 0 ? '0.35em' : '1.2em'"
-              >
-                {{ line }}
-              </tspan>
-            </text>
-          </g>
-          <g
-            v-if="preview && rectangle && !tool && showPlot"
-            pointer-events="none"
-          >
-            <path
-              class="measure-line"
-              :d="`M ${topLeft.x} ${bottom + 12} v 8 m 0 -4 h ${rectWidth} m 0 -4 v 8
-                    M ${right + 12} ${topLeft.y} h 8 m -4 0 v ${rectHeight} m -4 0 h 8`"
-            />
-            <text
-              class="measure-text"
-              :x="topLeft.x + rectWidth / 2"
-              :y="bottom + 37"
-              text-anchor="middle"
-            >{{ formatMetres(rectangle.widthMm) }}</text>
-            <text
-              class="measure-text"
-              :x="right + 24"
-              :y="topLeft.y + rectHeight / 2"
-              dominant-baseline="middle"
-            >{{ formatMetres(rectangle.lengthMm) }}</text>
-          </g>
-
-          <g
-            v-if="renderedUserGuides.length"
-            class="user-guides-layer"
+          </svg>
+          <svg
+            class="canvas-layer canvas-scene-layer"
+            :viewBox="sceneViewBox"
+            :style="sceneLayerStyle"
           >
             <g
-              v-for="guide in renderedUserGuides"
-              :key="guide.id"
+              class="world-stage"
+              :transform="stageTransform"
             >
-              <line
-                class="user-guide-line"
-                :class="{ preview: guide.preview }"
-                :x1="guide.x1"
-                :y1="guide.y1"
-                :x2="guide.x2"
-                :y2="guide.y2"
+              <defs v-if="sharedPatterns.size">
+                <ShapePattern
+                  v-for="[key, entry] in sharedPatterns"
+                  :id="entry.id"
+                  :key="key"
+                  :style-definition="entry.style"
+                  :step="stagePatternStep"
+                  :offset-x="0"
+                  :offset-y="0"
+                />
+              </defs>
+              <image
+                v-if="backdrop?.visible"
+                class="raster-backdrop"
+                :href="backdrop.dataUrl"
+                :x="backdrop.origin.x * stageCamera.scale"
+                :y="-backdrop.origin.y * stageCamera.scale"
+                :width="backdrop.widthPx * backdrop.mmPerPixel * stageCamera.scale"
+                :height="backdrop.heightPx * backdrop.mmPerPixel * stageCamera.scale"
+                :opacity="backdrop.opacity"
+                :transform="`rotate(${-backdrop.angle} ${backdrop.origin.x * stageCamera.scale} ${-backdrop.origin.y * stageCamera.scale})`"
                 pointer-events="none"
               />
-              <line
-                v-if="!guide.preview"
-                class="user-guide-hit"
-                :x1="guide.x1"
-                :y1="guide.y1"
-                :x2="guide.x2"
-                :y2="guide.y2"
-                @pointerdown="startExistingGuide(guide, $event)"
-                @dblclick.stop="emit('removeGuide', guide.id)"
+              <ShapeMark
+                v-if="showPlot"
+                :shape="activePlot"
+                :camera="stageCamera"
+                :appearance="plotAppearance"
+                :pattern-id="stagePatternId(plotAppearance)"
+                world-pattern
+                class="plot-shape"
+                :class="{ 'plot-selected': plotSelected }"
+              />
+              <ShapeMark
+                v-for="shape in renderedShapes"
+                :key="shape.id"
+                :shape="shape"
+                :camera="stageCamera"
+                :appearance="shape.style"
+                :pattern-id="stagePatternId(shape.style)"
+                :plant="shape.plant"
+                :symbol="shape.symbol"
+                :path-width-mm="shape.pathWidthMm"
+                world-pattern
+                :selected="selected.includes(shape.id)"
+                :data-shape-id="shape.id"
+                :transform="stageDragTransform(shape.id)"
               />
             </g>
-          </g>
-
-          <g
-            v-if="automaticLabels.edges.length"
-            class="side-lengths-layer"
-            pointer-events="none"
-          >
-            <text
-              v-for="item in automaticLabels.edges"
-              :key="item.key"
-              class="side-length-text"
-              :style="{ fontSize: `${item.fontSize}px` }"
-              :x="item.x"
-              :y="item.y"
-              text-anchor="middle"
-              dominant-baseline="middle"
-            >
-              {{ item.text }}
-            </text>
-          </g>
-
-          <circle
-            :cx="origin.x"
-            :cy="origin.y"
-            r="3.5"
-            class="origin-point"
-          />
-
-          <line
-            v-for="guide in guideLines"
-            :key="guide.key"
-            class="smart-guide"
-            :x1="guide.x1"
-            :y1="guide.y1"
-            :x2="guide.x2"
-            :y2="guide.y2"
-            pointer-events="none"
-          />
-
-          <g
-            v-if="smartSpacingMarks.length"
-            class="smart-spacing-layer"
-            pointer-events="none"
-          >
             <g
-              v-for="item in smartSpacingMarks"
-              :key="item.key"
+              v-if="automaticLabels.objects.length"
+              class="shape-labels-layer"
+              :transform="stageTransform"
+              pointer-events="none"
             >
-              <line
-                class="smart-spacing-line"
-                :x1="item.x1"
-                :y1="item.y1"
-                :x2="item.x2"
-                :y2="item.y2"
-              />
               <text
-                class="smart-spacing-label"
-                :x="item.midX"
-                :y="item.midY - 4"
+                v-for="item in automaticLabels.objects"
+                :key="`lbl-${item.id}`"
+                class="shape-auto-label"
                 text-anchor="middle"
+                :x="item.x"
+                :y="item.y"
+                :font-size="item.fontSize"
               >
-                {{ item.label }}
+                <tspan
+                  v-for="(line, index) in item.lines"
+                  :key="index"
+                  :x="item.x"
+                  :dy="index === 0 ? '0.35em' : '1.2em'"
+                >
+                  {{ line }}
+                </tspan>
               </text>
             </g>
-          </g>
-
-          <g
-            v-if="measureOverlay"
-            class="measure-overlay"
-            pointer-events="none"
-          >
-            <polyline
-              v-if="measureOverlay.segments.length"
-              class="measure-ruler-line"
-              :points="measureOverlay.pointsAttr"
-            />
-            <circle
-              v-for="(node, index) in measureOverlay.screenNodes"
-              :key="`mn-${index}`"
-              class="measure-ruler-node"
-              :cx="node.x"
-              :cy="node.y"
-              r="4"
-            />
-            <text
-              v-for="(seg, index) in measureOverlay.segments"
-              :key="`ms-${index}`"
-              class="measure-ruler-text"
-              :x="seg.midX"
-              :y="seg.midY - 6"
-              text-anchor="middle"
+            <g
+              v-if="automaticLabels.edges.length"
+              class="side-lengths-layer"
+              :transform="stageTransform"
+              pointer-events="none"
             >
-              {{ seg.label }}
-            </text>
-            <circle
-              v-if="currentScreen && pointer?.kind"
-              class="snap-marker"
-              :cx="currentScreen.x"
-              :cy="currentScreen.y"
-              r="6"
-            />
-          </g>
-
-          <g
-            v-if="tool || (drawDrag?.moved && contourMode)"
-            class="drawing-draft"
-            pointer-events="none"
+              <text
+                v-for="item in automaticLabels.edges"
+                :key="item.key"
+                class="side-length-text"
+                :style="{ fontSize: `${item.fontSize}px` }"
+                :x="item.x"
+                :y="item.y"
+                text-anchor="middle"
+                dominant-baseline="middle"
+              >
+                {{ item.text }}
+              </text>
+            </g>
+            <g :transform="stageTransform">
+              <AnnotationLayer
+                :annotations="renderedAnnotations"
+                :picked="[]"
+                :camera="stageCamera"
+                :scale-denominator="scaleDenominator"
+                :placing="!!annotating || !!tool || !!placement || pannable"
+                :editable="notesEditable"
+                @select="onAnnotationClick"
+                @edit="emit('annotationSelect', $event)"
+                @drag-start="startNoteDrag"
+              />
+            </g>
+          </svg>
+          <svg
+            class="canvas-layer canvas-overlay-layer"
+            :viewBox="`0 0 ${viewport.width} ${viewport.height}`"
           >
-            <rect
-              v-if="tool === 'rectangle' && draftBoxScreen"
-              :x="draftBoxScreen.x"
-              :y="draftBoxScreen.y"
-              :width="draftBoxScreen.width"
-              :height="draftBoxScreen.height"
-            />
-            <ellipse
-              v-else-if="tool === 'ellipse' && draftBoxScreen"
-              :cx="draftBoxScreen.x + draftBoxScreen.width / 2"
-              :cy="draftBoxScreen.y + draftBoxScreen.height / 2"
-              :rx="draftBoxScreen.width / 2"
-              :ry="draftBoxScreen.height / 2"
-            />
+            <g
+              v-if="preview && rectangle && !tool && showPlot"
+              pointer-events="none"
+            >
+              <path
+                class="measure-line"
+                :d="`M ${topLeft.x} ${bottom + 12} v 8 m 0 -4 h ${rectWidth} m 0 -4 v 8
+                      M ${right + 12} ${topLeft.y} h 8 m -4 0 v ${rectHeight} m -4 0 h 8`"
+              />
+              <text
+                class="measure-text"
+                :x="topLeft.x + rectWidth / 2"
+                :y="bottom + 37"
+                text-anchor="middle"
+              >{{ formatMetres(rectangle.widthMm) }}</text>
+              <text
+                class="measure-text"
+                :x="right + 24"
+                :y="topLeft.y + rectHeight / 2"
+                dominant-baseline="middle"
+              >{{ formatMetres(rectangle.lengthMm) }}</text>
+            </g>
+
+            <g
+              v-if="renderedUserGuides.length"
+              class="user-guides-layer"
+            >
+              <g
+                v-for="guide in renderedUserGuides"
+                :key="guide.id"
+              >
+                <line
+                  class="user-guide-line"
+                  :class="{ preview: guide.preview }"
+                  :x1="guide.x1"
+                  :y1="guide.y1"
+                  :x2="guide.x2"
+                  :y2="guide.y2"
+                  pointer-events="none"
+                />
+                <line
+                  v-if="!guide.preview"
+                  class="user-guide-hit"
+                  :x1="guide.x1"
+                  :y1="guide.y1"
+                  :x2="guide.x2"
+                  :y2="guide.y2"
+                  @pointerdown="startExistingGuide(guide, $event)"
+                  @dblclick.stop="emit('removeGuide', guide.id)"
+                />
+              </g>
+            </g>
+
             <circle
-              v-else-if="tool === 'circle' && fromScreen && currentScreen"
-              :cx="fromScreen.x"
-              :cy="fromScreen.y"
-              :r="distance(fromScreen, currentScreen)"
+              :cx="origin.x"
+              :cy="origin.y"
+              r="3.5"
+              class="origin-point"
             />
-            <path
-              v-else-if="tool === 'arc' && draftArc"
-              :d="draftArc.path"
-            />
-            <polyline
-              v-else
-              :points="draftPoints"
-            />
-            <circle
-              v-for="(mark, index) in draftScreen"
-              :key="index"
-              :cx="mark.x"
-              :cy="mark.y"
-              :r="index === 0 ? 5 : 3.5"
-            />
-            <circle
-              v-if="currentScreen && pointer?.kind"
-              class="snap-marker"
-              :cx="currentScreen.x"
-              :cy="currentScreen.y"
-              r="6"
-            />
-          </g>
 
-          <AnnotationLayer
-            :annotations="renderedAnnotations"
-            :picked="pickedMarks"
-            :camera="camera"
-            :scale-denominator="scaleDenominator"
-            :placing="!!annotating || !!tool || !!placement || pannable"
-            :editable="notesEditable"
-            @select="onAnnotationClick"
-            @edit="emit('annotationSelect', $event)"
-            @drag-start="startNoteDrag"
-          />
-
-          <ShapeMark
-            v-if="ghost"
-            class="placement-preview"
-            :shape="ghost"
-            :camera="camera"
-            :appearance="ghost.style"
-            :plant="ghost.plant"
-            :symbol="ghost.symbol"
-            :path-width-mm="ghost.pathWidthMm"
-            world-pattern
-          />
-          <g
-            v-if="(ghost || annotating) && currentScreen && pointer?.kind"
-            pointer-events="none"
-          >
-            <circle
-              class="snap-marker"
-              :cx="currentScreen.x"
-              :cy="currentScreen.y"
-              r="6"
-            />
-          </g>
-
-          <ShapeMark
-            v-for="(object, index) in topologyPreview"
-            :key="`topology${object.id}`"
-            :shape="object"
-            :camera="camera"
-            class="topology-preview"
-            :class="{ 'second-preview': index === 1 }"
-            pointer-events="none"
-          />
-
-          <polygon
-            v-for="item in displayedSeams"
-            :key="item.key"
-            class="shared-seam"
-            :class="{ 'active-seam': item.active }"
-            :points="item.points"
-            @pointerdown.stop
-            @click.stop="item.entry ? emit('pickSeam', item.entry, !!mergeMode) : emit('seam', item.index!)"
-          />
-
-          <line
-            v-if="mergeDrag?.moved"
-            class="merge-drag-line"
-            :x1="worldToScreen(camera, mergeDrag.from).x"
-            :y1="worldToScreen(camera, mergeDrag.from).y"
-            :x2="worldToScreen(camera, mergeDrag.to).x"
-            :y2="worldToScreen(camera, mergeDrag.to).y"
-            pointer-events="none"
-          />
-
-          <TransformBox
-            v-if="transformBoxProps"
-            :camera="camera"
-            :bounds="transformBoxProps.bounds"
-            :oriented-rect="transformBoxProps.orientedRect"
-            :rotatable="transformBoxProps.rotatable"
-            :transform="selectionDragTransform"
-            @handle-down="startTransformHandle"
-          />
-
-          <rect
-            v-if="marquee"
-            class="selection-frame"
-            :x="marquee.min.x"
-            :y="marquee.min.y"
-            :width="marquee.max.x - marquee.min.x"
-            :height="marquee.max.y - marquee.min.y"
-          />
-
-          <g
-            v-if="(selectDrag?.moved && selectDrag.delta || pointDrag?.moved) && pointer?.kind && currentScreen"
-            pointer-events="none"
-          >
-            <circle
-              class="snap-marker"
-              :cx="currentScreen.x"
-              :cy="currentScreen.y"
-              r="6"
-            />
-          </g>
-
-          <line
-            v-for="mark in invalidMarks"
-            :key="mark.index"
-            class="invalid-edge"
-            :x1="mark.from.x"
-            :y1="mark.from.y"
-            :x2="mark.to.x"
-            :y2="mark.to.y"
-          />
-
-          <line
-            v-for="edge in straightEditEdges"
-            :key="`ins-${edge.edgeId}`"
-            class="edge-insert-hit"
-            :x1="edge.s1.x"
-            :y1="edge.s1.y"
-            :x2="edge.s2.x"
-            :y2="edge.s2.y"
-            @pointermove="onEdgeHover(edge.edgeId, edge.start, edge.end, $event)"
-            @pointerleave="edgeHover = undefined"
-            @click="insertAtEdge(edge.edgeId, edge.start, edge.end, $event)"
-          />
-
-          <g
-            v-if="edgeHover"
-            class="edge-insert-preview"
-            pointer-events="none"
-          >
-            <circle
-              :cx="worldToScreen(camera, edgeHover.point).x"
-              :cy="worldToScreen(camera, edgeHover.point).y"
-              r="7"
-            />
-            <path
-              :d="`M ${worldToScreen(camera, edgeHover.point).x - 3.5} ${worldToScreen(camera, edgeHover.point).y} h 7
-                   M ${worldToScreen(camera, edgeHover.point).x} ${worldToScreen(camera, edgeHover.point).y - 3.5} v 7`"
-            />
-          </g>
-
-          <circle
-            v-for="mark in bendMarks"
-            :key="`bend${mark.start.id}`"
-            class="bend-handle"
-            :cx="mark.center.x"
-            :cy="mark.center.y"
-            r="4.5"
-            @pointerdown="startBend($event, mark.start.id)"
-          >
-            <title>Перетащите середину ребра</title>
-          </circle>
-
-          <g v-if="filletWidget">
             <line
-              class="fillet-guide"
-              :x1="filletWidget.cornerScreen.x"
-              :y1="filletWidget.cornerScreen.y"
-              :x2="filletWidget.screen.x"
-              :y2="filletWidget.screen.y"
+              v-for="guide in guideLines"
+              :key="guide.key"
+              class="smart-guide"
+              :x1="guide.x1"
+              :y1="guide.y1"
+              :x2="guide.x2"
+              :y2="guide.y2"
               pointer-events="none"
             />
-            <circle
-              class="fillet-handle"
-              :cx="filletWidget.screen.x"
-              :cy="filletWidget.screen.y"
-              r="5"
-              @pointerdown="startFillet"
-            >
-              <title>Потяните для скругления угла</title>
-            </circle>
-          </g>
 
-          <circle
-            v-for="mark in vertexMarks"
-            :key="mark.id"
-            class="edit-vertex"
-            :class="{ 'active-vertex': selectedVertex === mark.id }"
-            :cx="mark.point.x"
-            :cy="mark.point.y"
-            r="5"
-            @pointerdown="startVertex($event, mark.id)"
-          />
-        </svg>
+            <g
+              v-if="smartSpacingMarks.length"
+              class="smart-spacing-layer"
+              pointer-events="none"
+            >
+              <g
+                v-for="item in smartSpacingMarks"
+                :key="item.key"
+              >
+                <line
+                  class="smart-spacing-line"
+                  :x1="item.x1"
+                  :y1="item.y1"
+                  :x2="item.x2"
+                  :y2="item.y2"
+                />
+                <text
+                  class="smart-spacing-label"
+                  :x="item.midX"
+                  :y="item.midY - 4"
+                  text-anchor="middle"
+                >
+                  {{ item.label }}
+                </text>
+              </g>
+            </g>
+
+            <g
+              v-if="measureOverlay"
+              class="measure-overlay"
+              pointer-events="none"
+            >
+              <polyline
+                v-if="measureOverlay.segments.length"
+                class="measure-ruler-line"
+                :points="measureOverlay.pointsAttr"
+              />
+              <circle
+                v-for="(node, index) in measureOverlay.screenNodes"
+                :key="`mn-${index}`"
+                class="measure-ruler-node"
+                :cx="node.x"
+                :cy="node.y"
+                r="4"
+              />
+              <text
+                v-for="(seg, index) in measureOverlay.segments"
+                :key="`ms-${index}`"
+                class="measure-ruler-text"
+                :x="seg.midX"
+                :y="seg.midY - 6"
+                text-anchor="middle"
+              >
+                {{ seg.label }}
+              </text>
+              <circle
+                v-if="currentScreen && pointer?.kind"
+                class="snap-marker"
+                :cx="currentScreen.x"
+                :cy="currentScreen.y"
+                r="6"
+              />
+            </g>
+
+            <g
+              v-if="tool || (drawDrag?.moved && contourMode)"
+              class="drawing-draft"
+              pointer-events="none"
+            >
+              <rect
+                v-if="tool === 'rectangle' && draftBoxScreen"
+                :x="draftBoxScreen.x"
+                :y="draftBoxScreen.y"
+                :width="draftBoxScreen.width"
+                :height="draftBoxScreen.height"
+              />
+              <ellipse
+                v-else-if="tool === 'ellipse' && draftBoxScreen"
+                :cx="draftBoxScreen.x + draftBoxScreen.width / 2"
+                :cy="draftBoxScreen.y + draftBoxScreen.height / 2"
+                :rx="draftBoxScreen.width / 2"
+                :ry="draftBoxScreen.height / 2"
+              />
+              <circle
+                v-else-if="tool === 'circle' && fromScreen && currentScreen"
+                :cx="fromScreen.x"
+                :cy="fromScreen.y"
+                :r="distance(fromScreen, currentScreen)"
+              />
+              <path
+                v-else-if="tool === 'arc' && draftArc"
+                :d="draftArc.path"
+              />
+              <polyline
+                v-else
+                :points="draftPoints"
+              />
+              <circle
+                v-for="(mark, index) in draftScreen"
+                :key="index"
+                :cx="mark.x"
+                :cy="mark.y"
+                :r="index === 0 ? 5 : 3.5"
+              />
+              <circle
+                v-if="currentScreen && pointer?.kind"
+                class="snap-marker"
+                :cx="currentScreen.x"
+                :cy="currentScreen.y"
+                r="6"
+              />
+            </g>
+
+            <circle
+              v-for="(point, index) in pickedMarks"
+              :key="`picked-${index}`"
+              class="snap-marker"
+              :cx="worldToScreen(camera, point.point).x"
+              :cy="worldToScreen(camera, point.point).y"
+              r="5"
+              pointer-events="none"
+            />
+
+            <ShapeMark
+              v-if="ghost"
+              class="placement-preview"
+              :shape="ghost"
+              :camera="camera"
+              :appearance="ghost.style"
+              :plant="ghost.plant"
+              :symbol="ghost.symbol"
+              :path-width-mm="ghost.pathWidthMm"
+              world-pattern
+            />
+            <g
+              v-if="(ghost || annotating) && currentScreen && pointer?.kind"
+              pointer-events="none"
+            >
+              <circle
+                class="snap-marker"
+                :cx="currentScreen.x"
+                :cy="currentScreen.y"
+                r="6"
+              />
+            </g>
+
+            <ShapeMark
+              v-for="(object, index) in topologyPreview"
+              :key="`topology${object.id}`"
+              :shape="object"
+              :camera="camera"
+              class="topology-preview"
+              :class="{ 'second-preview': index === 1 }"
+              pointer-events="none"
+            />
+
+            <polygon
+              v-for="item in displayedSeams"
+              :key="item.key"
+              class="shared-seam"
+              :class="{ 'active-seam': item.active }"
+              :points="item.points"
+              @pointerdown.stop
+              @click.stop="item.entry ? emit('pickSeam', item.entry, !!mergeMode) : emit('seam', item.index!)"
+            />
+
+            <line
+              v-if="mergeDrag?.moved"
+              class="merge-drag-line"
+              :x1="worldToScreen(camera, mergeDrag.from).x"
+              :y1="worldToScreen(camera, mergeDrag.from).y"
+              :x2="worldToScreen(camera, mergeDrag.to).x"
+              :y2="worldToScreen(camera, mergeDrag.to).y"
+              pointer-events="none"
+            />
+
+            <TransformBox
+              v-if="transformBoxProps"
+              :camera="camera"
+              :bounds="transformBoxProps.bounds"
+              :oriented-rect="transformBoxProps.orientedRect"
+              :rotatable="transformBoxProps.rotatable"
+              :transform="selectionDragTransform"
+              @handle-down="startTransformHandle"
+            />
+
+            <rect
+              v-if="marquee"
+              class="selection-frame"
+              :x="marquee.min.x"
+              :y="marquee.min.y"
+              :width="marquee.max.x - marquee.min.x"
+              :height="marquee.max.y - marquee.min.y"
+            />
+
+            <g
+              v-if="(selectDrag?.moved && selectDrag.delta || pointDrag?.moved) && pointer?.kind && currentScreen"
+              pointer-events="none"
+            >
+              <circle
+                class="snap-marker"
+                :cx="currentScreen.x"
+                :cy="currentScreen.y"
+                r="6"
+              />
+            </g>
+
+            <line
+              v-for="mark in invalidMarks"
+              :key="mark.index"
+              class="invalid-edge"
+              :x1="mark.from.x"
+              :y1="mark.from.y"
+              :x2="mark.to.x"
+              :y2="mark.to.y"
+            />
+
+            <line
+              v-for="edge in straightEditEdges"
+              :key="`ins-${edge.edgeId}`"
+              class="edge-insert-hit"
+              :x1="edge.s1.x"
+              :y1="edge.s1.y"
+              :x2="edge.s2.x"
+              :y2="edge.s2.y"
+              @pointermove="onEdgeHover(edge.edgeId, edge.start, edge.end, $event)"
+              @pointerleave="edgeHover = undefined"
+              @click="insertAtEdge(edge.edgeId, edge.start, edge.end, $event)"
+            />
+
+            <g
+              v-if="edgeHover"
+              class="edge-insert-preview"
+              pointer-events="none"
+            >
+              <circle
+                :cx="worldToScreen(camera, edgeHover.point).x"
+                :cy="worldToScreen(camera, edgeHover.point).y"
+                r="7"
+              />
+              <path
+                :d="`M ${worldToScreen(camera, edgeHover.point).x - 3.5} ${worldToScreen(camera, edgeHover.point).y} h 7
+                     M ${worldToScreen(camera, edgeHover.point).x} ${worldToScreen(camera, edgeHover.point).y - 3.5} v 7`"
+              />
+            </g>
+
+            <circle
+              v-for="mark in bendMarks"
+              :key="`bend${mark.start.id}`"
+              class="bend-handle"
+              :cx="mark.center.x"
+              :cy="mark.center.y"
+              r="4.5"
+              @pointerdown="startBend($event, mark.start.id)"
+            >
+              <title>Перетащите середину ребра</title>
+            </circle>
+
+            <g v-if="filletWidget">
+              <line
+                class="fillet-guide"
+                :x1="filletWidget.cornerScreen.x"
+                :y1="filletWidget.cornerScreen.y"
+                :x2="filletWidget.screen.x"
+                :y2="filletWidget.screen.y"
+                pointer-events="none"
+              />
+              <circle
+                class="fillet-handle"
+                :cx="filletWidget.screen.x"
+                :cy="filletWidget.screen.y"
+                r="5"
+                @pointerdown="startFillet"
+              >
+                <title>Потяните для скругления угла</title>
+              </circle>
+            </g>
+
+            <circle
+              v-for="mark in vertexMarks"
+              :key="mark.id"
+              class="edit-vertex"
+              :class="{ 'active-vertex': selectedVertex === mark.id }"
+              :cx="mark.point.x"
+              :cy="mark.point.y"
+              r="5"
+              @pointerdown="startVertex($event, mark.id)"
+            />
+          </svg>
+        </div>
 
         <button
           v-if="!preview"
