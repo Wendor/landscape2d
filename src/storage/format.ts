@@ -151,8 +151,11 @@ function readAnnotations(entries: unknown, ids: Set<string>, groupIds: ReadonlyS
     if (item.kind === 'dimension') {
       const first = readAnchor(item.first)
       const second = readAnchor(item.second)
-      if (!first || !second || !isFiniteNumber(item.offsetMm)) return
-      annotations.push({ id: item.id, kind: item.kind, first, second, offsetMm: item.offsetMm, ...meta })
+      const { sizeMm } = item
+      if (!first || !second || !isFiniteNumber(item.offsetMm)
+        || (sizeMm !== undefined && (!isFiniteNumber(sizeMm) || sizeMm <= 0))) return
+      annotations.push({ id: item.id, kind: item.kind, first, second, offsetMm: item.offsetMm,
+        ...(sizeMm === undefined ? {} : { sizeMm }), ...meta })
     } else if (item.kind === 'text') {
       const position = readPoint(item.position)
       const leader = readPoint(item.leader)
@@ -173,17 +176,19 @@ function isLayer(value: unknown): value is LayerId {
 
 function readStyle(value: unknown): ShapeStyle | undefined {
   if (!isRecord(value)) return
-  const { fill, fillEnabled, opacity, pattern, stroke, strokeMm, strokeType } = value
+  const { fill, fillEnabled, opacity, pattern, stroke, strokeOpacity, strokeMm, strokeType } = value
   const fillPattern = patterns.find((allowed) => allowed === pattern)
   const borderType = strokeTypes.find((allowed) => allowed === strokeType)
   if (typeof fill !== 'string' || typeof stroke !== 'string'
     || (fillEnabled !== undefined && typeof fillEnabled !== 'boolean')
     || !/^#[0-9a-f]{6}$/iu.test(fill) || !/^#[0-9a-f]{6}$/iu.test(stroke)
     || !isFiniteNumber(opacity) || opacity < 0 || opacity > 1 || !fillPattern || !borderType
+    || (strokeOpacity !== undefined && (!isFiniteNumber(strokeOpacity) || strokeOpacity < 0 || strokeOpacity > 1))
     || !isFiniteNumber(strokeMm) || strokeMm < 0 || strokeMm > 10) return
   return {
     fill, opacity, pattern: fillPattern, stroke, strokeMm, strokeType: borderType,
     ...(fillEnabled === false ? { fillEnabled: false } : {}),
+    ...(strokeOpacity === undefined ? {} : { strokeOpacity }),
   }
 }
 
@@ -251,11 +256,12 @@ export function validateProject(value: unknown): Result<ProjectDocument> {
         continue
       }
       const style = readStyle(item.style)
-      const { name, layerId, pathWidthMm, showLabel, showArea, visible, locked, groupId } = item
+      const { name, layerId, pathWidthMm, showLabel, showArea, showDimensions, labelLayout, visible, locked, groupId } = item
       const family = families.find((known) => known === (item.family ?? 'figure'))
       if (!style || !isLayer(layerId) || typeof name !== 'string' || !family
         || (showLabel !== undefined && typeof showLabel !== 'boolean')
         || (showArea !== undefined && typeof showArea !== 'boolean')
+        || (showDimensions !== undefined && typeof showDimensions !== 'boolean')
         || (visible !== undefined && typeof visible !== 'boolean')
         || (locked !== undefined && typeof locked !== 'boolean')
         || (groupId !== undefined && (!allowGroups || typeof groupId !== 'string' || !groupIds.has(groupId)))) return
@@ -263,9 +269,16 @@ export function validateProject(value: unknown): Result<ProjectDocument> {
         ...shape, name, layerId, style, family,
         ...(showLabel ? { showLabel: true } : {}),
         ...(showArea ? { showArea: true } : {}),
+        ...(showDimensions ? { showDimensions: true } : {}),
         ...(visible === false ? { visible: false } : {}),
         ...(locked ? { locked: true } : {}),
         ...(groupId ? { groupId } : {}),
+      }
+      if (labelLayout !== undefined) {
+        if (!isRecord(labelLayout) || !isFiniteNumber(labelLayout.sizeMm) || labelLayout.sizeMm <= 0) return
+        const offset = readPoint(labelLayout.offset)
+        if (labelLayout.offset !== undefined && !offset) return
+        object.labelLayout = { sizeMm: labelLayout.sizeMm, ...(offset ? { offset } : {}) }
       }
       if (family === 'path') {
         if (shape.kind !== 'line' || !isFiniteNumber(pathWidthMm) || pathWidthMm <= 0) return

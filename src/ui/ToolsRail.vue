@@ -36,6 +36,7 @@ const emit = defineEmits<{
   merge: []
   catalog: []
   chooseSample: [sample: SceneObject, dragging?: boolean]
+  removeSample: [id: string]
   dragEnd: []
   dimension: []
   text: []
@@ -342,6 +343,7 @@ const drawShapes: readonly { id: DrawingTool; label: string }[] = [
         <ObjectPalette
           :samples="samples"
           @choose="(sample, dragging) => emit('chooseSample', sample, dragging)"
+          @remove="emit('removeSample', $event)"
           @drag-end="emit('dragEnd')"
         />
       </div>
@@ -383,7 +385,7 @@ const drawShapes: readonly { id: DrawingTool; label: string }[] = [
       class="tool-button"
       :aria-pressed="active === 'merge'"
       aria-label="Объединить фигуры"
-      :title="topologyAvailable ? 'Убрать общую границу на холсте (J)' : 'Объединить фигуры (J) — покажите и разблокируйте слой с фигурами'"
+      :title="topologyAvailable ? 'Убрать общий шов (J). Для нахлёста выделите фигуры с Shift.' : 'Объединить фигуры (J) — покажите и разблокируйте слой с фигурами'"
       :disabled="!hasProject || !topologyAvailable"
       @click="emit('merge')"
     >

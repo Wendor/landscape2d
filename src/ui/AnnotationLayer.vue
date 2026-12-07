@@ -2,9 +2,9 @@
 import { computed } from 'vue'
 import { dimensionGeometry } from '../domain/annotations'
 import type { Annotation, DimensionAnchor } from '../domain/annotations'
-import type { Point } from '../domain/shapes'
 import type { Camera } from '../editor/camera'
 import { worldToScreen } from '../editor/camera'
+import { annotationLabelSize, dimensionLabelGap } from '../render/annotationLayout'
 
 const props = defineProps<{
   annotations: readonly Annotation[]
@@ -13,7 +13,6 @@ const props = defineProps<{
   scaleDenominator?: number
   placing?: boolean
   editable?: boolean
-  dragDelta?: { id: string; part: 'body' | 'leader' | 'offset'; delta: Point }
 }>()
 
 const emit = defineEmits<{
@@ -22,21 +21,13 @@ const emit = defineEmits<{
   dragStart: [id: string, part: 'body' | 'leader' | 'offset', event: PointerEvent]
 }>()
 
-function shiftedPoint(noteId: string, point: Point, partMatch: 'body' | 'leader'): Point {
-  const drag = props.dragDelta
-  if (!drag || drag.id !== noteId) return point
-  if (drag.part === 'body' || drag.part === partMatch) {
-    return { x: point.x + drag.delta.x, y: point.y + drag.delta.y }
-  }
-  return point
-}
-
 const marks = computed(() => props.annotations.map((note) => {
   const screen = (point: { x: number; y: number }) => worldToScreen(props.camera, point)
+  const textScale = (props.scaleDenominator ?? 200) * props.camera.scale
+  const size = annotationLabelSize(note, textScale, true)
   if (note.kind === 'text') {
-    const label = screen(shiftedPoint(note.id, note.position, 'body'))
-    const leaderWorld = note.leader ? shiftedPoint(note.id, note.leader, 'leader') : null
-    const leader = leaderWorld ? screen(leaderWorld) : null
+    const label = screen(note.position)
+    const leader = note.leader ? screen(note.leader) : null
     return {
       id: note.id,
       kind: note.kind,
@@ -44,31 +35,16 @@ const marks = computed(() => props.annotations.map((note) => {
       broken: false,
       label,
       leaderHandle: leader,
-      size: Math.max(4, note.sizeMm * (props.scaleDenominator ?? 200) * props.camera.scale),
+      size,
       content: note.text.split('\n'),
       angle: note.angle,
       centered: false,
     }
   }
-  const drag = props.dragDelta?.id === note.id && props.dragDelta.part === 'offset' ? props.dragDelta.delta : undefined
-  const baseGeom = dimensionGeometry(note)
-  let previewNote = note
-  if (drag) {
-    const dx = baseGeom.end.x - baseGeom.start.x
-    const dy = baseGeom.end.y - baseGeom.start.y
-    const len = Math.hypot(dx, dy)
-    if (len > 0) {
-      const nx = -dy / len
-      const ny = dx / len
-      previewNote = { ...note, offsetMm: note.offsetMm + drag.x * nx + drag.y * ny }
-    }
-  }
-  const geometry = dimensionGeometry(previewNote)
+  const geometry = dimensionGeometry(note)
   const start = screen(geometry.start)
   const end = screen(geometry.end)
-  const denominator = props.scaleDenominator ?? 200
-  const size = Math.max(5, 2.9 * denominator * props.camera.scale)
-  const tick = Math.max(2, Math.min(6, 0.8 * denominator * props.camera.scale))
+  const tick = Math.max(2, Math.min(6, .8 * textScale))
   const ticks = [start, end].map(({ x, y }) => ({
     start: { x: x - tick, y: y + tick }, end: { x: x + tick, y: y - tick },
   }))
@@ -77,7 +53,7 @@ const marks = computed(() => props.annotations.map((note) => {
     id: note.id,
     kind: note.kind,
     broken: geometry.broken,
-    label: { x: label.x, y: label.y - Math.max(4, size * 0.55) },
+    label: { x: label.x, y: label.y - dimensionLabelGap(size, true) },
     leaderHandle: null,
     size,
     lines: [...geometry.lines.map(({ start, end }) => ({ start: screen(start), end: screen(end) })), ...ticks],

@@ -2,11 +2,12 @@
 import { computed, useId } from 'vue'
 import type { PlantStyle, ShapeStyle } from '../domain/scene'
 import ShapePattern from './ShapePattern.vue'
+import PathOutlineMask from './PathOutlineMask.vue'
 import type { Shape } from '../domain/shapes'
 import type { Camera } from '../editor/camera'
 import { worldToScreen } from '../editor/camera'
 import { plantLines } from '../render/plantSymbol'
-import { shapeEdges, shapeVertices } from '../geometry/primitives'
+import { boundsOf, shapeBounds, shapeEdges, shapeVertices } from '../geometry/primitives'
 
 const props = defineProps<{
   shape: Shape
@@ -19,6 +20,7 @@ const props = defineProps<{
   patternId?: string
 }>()
 const localPatternId = useId()
+const outlineMaskId = useId()
 const activePatternId = computed(() => props.patternId ?? localPatternId)
 const patternStep = computed(() => props.worldPattern ? Math.max(4, 600 * props.camera.scale) : 12)
 const outline = computed(() => {
@@ -29,6 +31,7 @@ const outline = computed(() => {
     '--object-fill': !filled ? 'none' : appearance.pattern === 'solid' ? appearance.fill : `url(#${activePatternId.value})`,
     '--object-opacity': filled ? appearance.opacity : 0,
     '--object-stroke': appearance.stroke,
+    '--object-stroke-opacity': appearance.strokeOpacity ?? 1,
     '--object-width': Math.max(0, appearance.strokeMm * 4),
     '--object-dash': { solid: 'none', dashed: '6 4', dotted: '1 3' }[appearance.strokeType],
   }
@@ -57,6 +60,14 @@ const curvedPath = computed(() => {
   })]
   if (value.kind === 'polygon') commands.push('Z')
   return commands.join(' ')
+})
+
+const walkwayTrace = computed(() => curvedPath.value ?? `M${points.value}`)
+const walkwayWidth = computed(() => (props.pathWidthMm ?? 0) * props.camera.scale)
+const walkwayBorder = computed(() => props.selected ? 2.4 : (props.appearance?.strokeMm ?? .35) * 4)
+const walkwayBounds = computed(() => {
+  const { min, max } = shapeBounds(props.shape)
+  return boundsOf([worldToScreen(props.camera, min), worldToScreen(props.camera, max)])
 })
 
 const origin = computed(() => {
@@ -118,28 +129,27 @@ const plantMarks = computed(() => {
       v-else-if="shape.kind === 'line' && pathWidthMm"
       class="walkway-mark"
     >
-      <template v-if="curvedPath">
+      <path
+        v-if="appearance?.fillEnabled !== false"
+        :d="walkwayTrace"
+        :stroke-width="walkwayWidth"
+        class="walkway-fill"
+      />
+      <template v-if="walkwayBorder > 0">
+        <defs>
+          <PathOutlineMask
+            :id="outlineMaskId"
+            :trace="walkwayTrace"
+            :bounds="walkwayBounds"
+            :width="walkwayWidth"
+            :border="walkwayBorder"
+          />
+        </defs>
         <path
-          :d="curvedPath"
-          :stroke-width="pathWidthMm * camera.scale + (appearance?.strokeMm ?? .35) * 4"
+          :d="walkwayTrace"
+          :stroke-width="walkwayWidth + walkwayBorder"
+          :mask="`url(#${outlineMaskId})`"
           class="walkway-border"
-        />
-        <path
-          :d="curvedPath"
-          :stroke-width="pathWidthMm * camera.scale"
-          class="walkway-fill"
-        />
-      </template>
-      <template v-else>
-        <polyline
-          :points="points"
-          :stroke-width="pathWidthMm * camera.scale + (appearance?.strokeMm ?? .35) * 4"
-          class="walkway-border"
-        />
-        <polyline
-          :points="points"
-          :stroke-width="pathWidthMm * camera.scale"
-          class="walkway-fill"
         />
       </template>
     </g>

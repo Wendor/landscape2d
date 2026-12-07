@@ -2,19 +2,21 @@
 import { computed, ref } from 'vue'
 import { assignFamily, availableFamilies } from '../catalog/catalog'
 import { layerNames } from '../domain/scene'
-import type { Layer, LayerId, ObjectFamily, SceneObject, ShapeStyle } from '../domain/scene'
+import type { Layer, LayerId, ObjectFamily, ObjectLabelOptions, SceneObject, ShapeStyle } from '../domain/scene'
 import type { Point } from '../domain/shapes'
 import { parseLength } from '../domain/units'
 import { selectionBounds } from '../editor/selection'
 import type { AlignKind, DistributeKind, FlipAxis } from '../editor/layout'
 import { shapeBounds, shapeMetrics } from '../geometry/primitives'
+import { canUnionShapes } from '../geometry/booleanOps'
 import { formatMeasurement, formatMetres } from '../domain/units'
 import CoordinateForm from './CoordinateForm.vue'
 import ObjectSizing from './ObjectSizing.vue'
+import ObjectLabelsForm from './ObjectLabelsForm.vue'
 
-const props = defineProps<{ objects: SceneObject[]; layers: Layer[]; eyedropper?: boolean }>()
+const props = defineProps<{ objects: SceneObject[]; layers: Layer[]; eyedropper?: boolean; notesWritable: boolean }>()
 const emit = defineEmits<{
-  update: [attributes: Partial<Pick<SceneObject, 'name' | 'layerId' | 'showLabel' | 'showArea'>>, style?: Partial<ShapeStyle>]
+  update: [attributes: Partial<Pick<SceneObject, 'name' | 'layerId'> & ObjectLabelOptions>, style?: Partial<ShapeStyle>]
   transform: [delta: Point, angle: number]
   contour: []
   replace: [shape: SceneObject]
@@ -47,7 +49,7 @@ const error = ref('')
 const sampleName = ref('')
 const offsetDistance = ref('1')
 const unique = computed(() => props.objects.length === 1 ? props.objects[0] : undefined)
-const canBoolean = computed(() => props.objects.length >= 2 && props.objects.every(({ kind, plant }) => kind !== 'line' && !plant))
+const canSplitByShape = computed(() => props.objects.length === 2 && props.objects.every(({ kind, plant }) => kind !== 'line' && !plant))
 const canOffset = computed(() => props.objects.length === 1 && props.objects[0].kind !== 'line' && !props.objects[0].plant)
 
 function runOffset(sign: 1 | -1) {
@@ -77,6 +79,10 @@ const commonFillEnabled = computed(() => {
 })
 
 const commonStrokeMm = computed(() => commonStyle('strokeMm'))
+const commonStrokeOpacity = computed(() => {
+  const first = props.objects[0]?.style.strokeOpacity ?? 1
+  return props.objects.every(({ style }) => (style.strokeOpacity ?? 1) === first) ? first : undefined
+})
 
 const uniqueBounds = computed(() => {
   if (!unique.value || unique.value.kind !== 'polygon') return undefined
@@ -112,7 +118,7 @@ function applyTransform() {
   angle.value = '0'
 }
 
-function numberStyle(property: 'opacity' | 'strokeMm', event: Event) {
+function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: Event) {
   const input = event.target as HTMLInputElement
   const value = input.valueAsNumber
   if (!Number.isFinite(value) || !input.validity.valid) {
@@ -147,27 +153,12 @@ function numberStyle(property: 'opacity' | 'strokeMm', event: Event) {
       <p v-if="uniqueBounds">
         Габариты {{ uniqueBounds }}
       </p>
-      <div class="inline-actions">
-        <label class="view-option">
-          <input
-            type="checkbox"
-            :checked="!!unique.showLabel"
-            @change="emit('update', { showLabel: ($event.target as HTMLInputElement).checked })"
-          >
-          Подпись на объекте
-        </label>
-        <label
-          v-if="unique.kind !== 'line'"
-          class="view-option"
-        >
-          <input
-            type="checkbox"
-            :checked="!!unique.showArea"
-            @change="emit('update', { showArea: ($event.target as HTMLInputElement).checked })"
-          >
-          Площадь на объекте
-        </label>
-      </div>
+      <ObjectLabelsForm
+        :key="unique.id"
+        :object="unique"
+        :writable="notesWritable"
+        @update="emit('update', $event)"
+      />
       <label class="field">
         Тип объекта
         <select
@@ -412,14 +403,14 @@ function numberStyle(property: 'opacity' | 'strokeMm', event: Event) {
           </label>
         </div>
         <label class="field">
-          Прозрачность
+          Непрозрачность заливки
           <div class="opacity-control">
             <input
               type="range"
               min="0"
               max="100"
               step="1"
-              aria-label="Ползунок прозрачности"
+              aria-label="Ползунок непрозрачности заливки"
               :disabled="commonFillEnabled === false"
               :value="Math.round((commonStyle('opacity') ?? 0.8) * 100)"
               @input="stylePatch('opacity', ($event.target as HTMLInputElement).valueAsNumber / 100)"
@@ -435,6 +426,19 @@ function numberStyle(property: 'opacity' | 'strokeMm', event: Event) {
               @change="numberStyle('opacity', $event)"
             >
           </div>
+        </label>
+        <label class="field">
+          Непрозрачность границы
+          <input
+            type="number"
+            min="0"
+            max="1"
+            step="any"
+            :disabled="commonStrokeMm === 0"
+            :value="commonStrokeOpacity"
+            placeholder="Разные"
+            @change="numberStyle('strokeOpacity', $event)"
+          >
         </label>
         <label class="field">
           Обводка, мм
@@ -516,15 +520,15 @@ function numberStyle(property: 'opacity' | 'strokeMm', event: Event) {
       Выровнять углы (90°/45°)
     </button>
     <button
-      v-if="canBoolean"
+      v-if="canUnionShapes(objects)"
       type="button"
       class="toolbar-button"
       @click="emit('union')"
     >
-      Объединить контуры (Union)
+      Объединить контуры
     </button>
     <button
-      v-if="canBoolean && objects.length === 2"
+      v-if="canSplitByShape"
       type="button"
       class="toolbar-button"
       @click="emit('splitByShape')"

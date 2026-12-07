@@ -1,5 +1,5 @@
 import type { ProjectDocument } from './project'
-import type { Shape } from './shapes'
+import type { Point, Shape } from './shapes'
 import { shapeBounds } from '../geometry/primitives'
 
 export const layerNames = {
@@ -34,6 +34,7 @@ export interface ShapeStyle {
   opacity: number
   pattern: typeof patterns[number]
   stroke: string
+  strokeOpacity?: number
   strokeMm: number
   strokeType: typeof strokeTypes[number]
 }
@@ -55,6 +56,8 @@ export interface Appearance {
   pathWidthMm?: number
   showLabel?: boolean
   showArea?: boolean
+  showDimensions?: boolean
+  labelLayout?: { sizeMm: number; offset?: Point }
   visible?: boolean
   locked?: boolean
   groupId?: string
@@ -64,6 +67,7 @@ export interface Appearance {
 }
 
 export type SceneObject = Shape & Appearance
+export type ObjectLabelOptions = Pick<Appearance, 'showLabel' | 'showArea' | 'showDimensions' | 'labelLayout'>
 
 export const defaultStyle: ShapeStyle = {
   fill: '#c3d6c1', opacity: .8, pattern: 'solid', stroke: '#3d7158', strokeMm: .35, strokeType: 'solid',

@@ -9,6 +9,7 @@ import { cloneObject } from '../editor/selection'
 import { catalog, placeSample, saveSample } from '../catalog/catalog'
 import { createProject, darkPlotStyle, defaultPlotStyle, resizePlot, setPlot } from '../domain/project'
 import type { Annotation } from '../domain/annotations'
+import { notesLayerVisible } from '../domain/annotations'
 import { useAnnotations } from '../editor/useAnnotations'
 import type { PlotStyle, ProjectDocument } from '../domain/project'
 import type { DrawingTool, Line, Point, Polygon, Rectangle } from '../domain/shapes'
@@ -18,7 +19,7 @@ import {
 import { denominators } from '../print/layout'
 import type { PrintSettings } from '../domain/printSettings'
 import { formatMeasurement, formatMetres, parseLength } from '../domain/units'
-import { unionShapes, splitShapeByShape } from '../geometry/booleanOps'
+import { canUnionShapes, unionShapes, splitShapeByShape } from '../geometry/booleanOps'
 import { offsetPlot, offsetShape } from '../geometry/offset'
 import { pruneEmptyGroups } from '../editor/selection'
 import { commit, redo, startHistory, undo } from '../editor/history'
@@ -523,7 +524,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
     const canContour = (selected.value.length === 1 && !selected.value[0].plant)
       || (selected.value.length === 2 && selected.value.every(({ kind, plant }) => kind !== 'line' && !plant))
     const canRectify = selected.value.some(({ kind }) => kind !== 'circle')
-    const canBoolean = selected.value.length >= 2 && selected.value.every(({ kind, plant }) => kind !== 'line' && !plant)
+    const canSplitByShape = selected.value.length === 2 && selected.value.every(({ kind, plant }) => kind !== 'line' && !plant)
     return [
       { id: 'cut', label: 'Вырезать', icon: 'cut', shortcut: formatShortcut('Ctrl+X'), disabled: !selected.value.length },
       { id: 'copy', label: 'Копировать', icon: 'copy', shortcut: formatShortcut('Ctrl+C'), disabled: !selected.value.length },
@@ -537,10 +538,8 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
       { id: 'flip-h', label: 'Отразить по горизонтали', icon: 'flip-h', disabled: !selected.value.length },
       { id: 'flip-v', label: 'Отразить по вертикали', icon: 'flip-v', disabled: !selected.value.length },
       { id: 'select-similar', label: 'Выбрать похожие', icon: 'similar', disabled: !selected.value.length },
-      ...(canBoolean ? [
-        { id: 'union', label: 'Объединить контуры (Union)', icon: 'union' as const },
-        ...(selected.value.length === 2 ? [{ id: 'split-by-shape', label: 'Разделить по контуру', icon: 'split-shape' as const }] : []),
-      ] : []),
+      ...(canUnionShapes(selected.value) ? [{ id: 'union', label: 'Объединить контуры', icon: 'union' as const }] : []),
+      ...(canSplitByShape ? [{ id: 'split-by-shape', label: 'Разделить по контуру', icon: 'split-shape' as const }] : []),
       { kind: 'separator', id: 'sep-shape-2' },
       { id: 'raise', label: 'Выше', icon: 'raise', shortcut: ']', disabled: selected.value.length !== 1 },
       { id: 'lower', label: 'Ниже', icon: 'lower', shortcut: '[', disabled: selected.value.length !== 1 },
@@ -830,6 +829,17 @@ function storeSample(object: SceneObject, name: string) {
   const current = project.value
   if (!current) return
   applyDocument({ ...current, samples: [...current.samples, saveSample(object, name || object.name)] })
+}
+
+function removeSample(id: string) {
+  const current = project.value
+  if (!current) return
+  const samples = current.samples.filter((sample) => sample.id !== id)
+  if (samples.length === current.samples.length) return
+  if (pendingSample.value?.id === id) pendingSample.value = undefined
+  if (lastSample.value?.id === id) lastSample.value = undefined
+  applyDocument({ ...current, samples })
+  showToast('Образец удалён')
 }
 
 function replaceObject(next: SceneObject) {
@@ -1967,12 +1977,15 @@ function makeCopy() {
   </header>
 
   <div
-    v-if="project"
+    v-if="project || tool === 'boundary'"
     class="options-bar"
     role="region"
     aria-label="Параметры инструмента"
   >
-    <div class="options-group">
+    <div
+      v-if="project"
+      class="options-group"
+    >
       <div
         v-if="activeModeBanner"
         class="mode-banner"
@@ -2076,7 +2089,7 @@ function makeCopy() {
         </span>
       </template>
       <template v-else-if="topologyMode === 'merge-canvas'">
-        <span class="options-hint">Объединение: щёлкните по общему шву или протяните между фигурами</span>
+        <span class="options-hint">Щёлкните по общему шву. Для нахлёста выйдите из режима и выделите фигуры с Shift.</span>
       </template>
       <template v-else-if="topologyMode === 'inspect'">
         <span class="options-hint">Правка контура фигуры: вершины, рёбра и скругление углов</span>
@@ -2112,6 +2125,15 @@ function makeCopy() {
         <template v-if="selected.length">
           <div class="options-divider" />
           <span class="options-hint">Выбрано: {{ selected.length }}</span>
+          <button
+            v-if="canUnionShapes(selected)"
+            type="button"
+            class="toolbar-button compact"
+            title="Объединить перекрывающиеся фигуры и дорожки в один контур"
+            @click="unionSelection"
+          >
+            Объединить выбранные
+          </button>
           <button
             type="button"
             class="toolbar-button compact"
@@ -2165,10 +2187,13 @@ function makeCopy() {
       >
         Очистить направляющие ({{ userGuides.length }})
       </button>
-      <label class="view-option"><input
+      <label
+        v-if="project"
+        class="view-option"
+      ><input
         v-model="showEdgeLengths"
         type="checkbox"
-      > Длины сторон</label>
+      > Подсказки длин сторон</label>
       <label class="view-option"><input
         v-model="grid"
         type="checkbox"
@@ -2215,6 +2240,7 @@ function makeCopy() {
       @merge="startCanvasMerge"
       @catalog="toggleCatalogFlyout"
       @choose-sample="chooseSample"
+      @remove-sample="removeSample"
       @drag-end="flyout = null"
       @dimension="startNote('dimension')"
       @text="startNote('text')"
@@ -2230,7 +2256,7 @@ function makeCopy() {
       :shapes="visibleShapes"
       :selected="selectedIds"
       :selectable="selectableIds"
-      :show-plot="siteLayer?.visible !== false"
+      :show-plot="siteLayer?.visible !== false && (!!project || !tool)"
       :site-editable="siteEditable"
       :plot-selected="plotSelected"
       :tool="tool ?? (topologyMode === 'split' && cut.length < (splitKind === 'arc' ? 3 : 2) ? (splitKind === 'arc' ? 'arc' : 'line') : undefined)"
@@ -2252,6 +2278,7 @@ function makeCopy() {
       :placement="pendingSample"
       :invalid-edges="draftIssue?.edges ?? []"
       :annotations="visibleNotes"
+      :notes-visible="project ? notesLayerVisible(project) : false"
       :picked-marks="notePoints"
       :annotating="annotationMode"
       :notes-editable="notesWritable"
@@ -2615,6 +2642,7 @@ function makeCopy() {
             :objects="selected"
             :layers="project.layers"
             :eyedropper="eyedropperActive"
+            :notes-writable="notesWritable"
             @update="scene.edit"
             @transform="(delta, angle) => scene.move(selectedIds, delta, angle)"
             @replace="replaceObject"

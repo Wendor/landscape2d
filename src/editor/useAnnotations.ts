@@ -1,9 +1,8 @@
 import { computed, ref, shallowRef } from 'vue'
-import type { Annotation, DimensionAnchor } from '../domain/annotations'
-import { dimensionGeometry, isAnnotationEditable, visibleAnnotations } from '../domain/annotations'
+import type { Annotation, AnnotationDragPart, DimensionAnchor } from '../domain/annotations'
+import { isAnnotationEditable, shiftAnnotation, visibleAnnotations } from '../domain/annotations'
 import type { ProjectDocument } from '../domain/project'
 import type { Point } from '../domain/shapes'
-import { distance } from '../geometry/primitives'
 import { pruneEmptyGroups } from './selection'
 
 export function useAnnotations(getProject: () => ProjectDocument | undefined, apply: (next: ProjectDocument) => void) {
@@ -80,32 +79,13 @@ export function useAnnotations(getProject: () => ProjectDocument | undefined, ap
     stop()
   }
 
-  function moveAnnotation(id: string, delta: Point, part: 'body' | 'leader' | 'offset' = 'body') {
+  function moveAnnotation(id: string, delta: Point, part: AnnotationDragPart = 'body') {
     const project = getProject()
     if (!project || !writable.value) return
     const current = project.annotations.find((item) => item.id === id)
     if (!current || !isAnnotationEditable(project, current)) return
-    let updated: Annotation = current
-    if (current.kind === 'text') {
-      if (part === 'leader' && current.leader) {
-        updated = { ...current, leader: { x: current.leader.x + delta.x, y: current.leader.y + delta.y } }
-      } else {
-        updated = {
-          ...current,
-          position: { x: current.position.x + delta.x, y: current.position.y + delta.y },
-          ...(current.leader ? { leader: { x: current.leader.x + delta.x, y: current.leader.y + delta.y } } : {}),
-        }
-      }
-    } else {
-      const geometry = dimensionGeometry(current)
-      const len = distance(geometry.start, geometry.end)
-      if (len > 0) {
-        const nx = -(geometry.end.y - geometry.start.y) / len
-        const ny = (geometry.end.x - geometry.start.x) / len
-        const offsetDelta = delta.x * nx + delta.y * ny
-        updated = { ...current, offsetMm: current.offsetMm + offsetDelta }
-      }
-    }
+    const updated = shiftAnnotation(current, delta, part)
+    if (updated === current) return
     apply({
       ...project,
       annotations: project.annotations.map((entry) => entry.id === id ? updated : entry),

@@ -4,6 +4,7 @@ import type { Annotation } from '../domain/annotations'
 import { dimensionGeometry } from '../domain/annotations'
 import { layerNames } from '../domain/scene'
 import type { Layer, LayerId, ObjectGroup, SceneObject } from '../domain/scene'
+import { hasMeasurableEdges, objectLabelLines } from '../render/annotationLayout'
 
 const props = defineProps<{
   layers: Layer[]
@@ -77,7 +78,7 @@ function noteTitle(note: Annotation) {
 }
 
 function layerTotalCount(layerId: LayerId) {
-  if (layerId === 'notes') return props.annotations.length
+  if (layerId === 'notes') return props.annotations.length + attachedNotes.value.length
   return props.objects.reduce((sum, item) => sum + (item.layerId === layerId ? 1 : 0), 0)
 }
 
@@ -91,6 +92,13 @@ function layerObjects(layerId: LayerId) {
 function ungroupedNotes() {
   return props.annotations.filter((note) => !note.groupId && matchesSearch(noteTitle(note)))
 }
+
+const attachedNotes = computed(() => props.objects.filter((object) =>
+  objectLabelLines(object).length || (object.showDimensions && hasMeasurableEdges(object)),
+))
+const filteredAttachedNotes = computed(() => attachedNotes.value.filter((object) =>
+  matchesSearch(`Разметка: ${object.name || 'Объект'}`),
+))
 
 function groupObjects(groupId: string) {
   const list = props.objects.filter((item) =>
@@ -941,7 +949,26 @@ defineExpose({ startRenameGroup })
           </li>
         </ul>
 
-        <ul v-else-if="layer.id === 'notes' && ungroupedNotes().length">
+        <ul v-else-if="layer.id === 'notes' && (ungroupedNotes().length || filteredAttachedNotes.length)">
+          <li
+            v-for="object in filteredAttachedNotes"
+            :key="`attached:${object.id}`"
+            class="layer-item-row"
+          >
+            <span
+              class="layer-swatch note-swatch"
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              class="layer-item-button"
+              :disabled="!notesWritable || objectRowLocked(object)"
+              :aria-pressed="selection.includes(object.id)"
+              @click="emit('select', object.id, false, true)"
+            >
+              Разметка: {{ object.name || 'Объект' }}
+            </button>
+          </li>
           <li
             v-for="note in ungroupedNotes()"
             :key="note.id"

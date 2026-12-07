@@ -11,7 +11,9 @@ export function sameStyle(a: SceneObject, b: SceneObject) {
   return a.family === b.family
     && a.style.fill === b.style.fill
     && a.style.stroke === b.style.stroke
+    && (a.style.fillEnabled !== false) === (b.style.fillEnabled !== false)
     && a.style.opacity === b.style.opacity
+    && (a.style.strokeOpacity ?? 1) === (b.style.strokeOpacity ?? 1)
     && a.style.strokeMm === b.style.strokeMm
     && a.style.pattern === b.style.pattern
     && a.style.strokeType === b.style.strokeType

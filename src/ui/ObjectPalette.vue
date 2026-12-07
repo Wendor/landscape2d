@@ -1,15 +1,21 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { SceneObject } from '../domain/scene'
 import { catalog } from '../catalog/catalog'
 import { objectBounds } from '../domain/scene'
 import { fitBounds } from '../editor/camera'
 import ShapeMark from './ShapeMark.vue'
 
-defineProps<{ samples: readonly SceneObject[] }>()
+const props = defineProps<{ samples: readonly SceneObject[] }>()
 const emit = defineEmits<{
   choose: [sample: SceneObject, dragging?: boolean]
+  remove: [id: string]
   dragEnd: []
 }>()
+const entries = computed(() => [
+  ...catalog.map((sample) => ({ sample, removable: false })),
+  ...props.samples.map((sample) => ({ sample, removable: true })),
+])
 
 function drag(event: DragEvent, sample: SceneObject) {
   if (event.dataTransfer) {
@@ -38,30 +44,44 @@ function paletteCamera(object: SceneObject) {
       Добавить объект
     </div>
     <div class="catalog-items">
-      <button
-        v-for="sample in [...catalog, ...samples]"
+      <div
+        v-for="{ sample, removable } in entries"
         :key="sample.id"
-        type="button"
-        class="toolbar-button catalog-item"
-        draggable="true"
-        @dragstart="drag($event, sample)"
-        @dragend="emit('dragEnd')"
-        @click="emit('choose', sample)"
+        class="catalog-tile"
       >
-        <svg
-          viewBox="0 0 52 36"
-          aria-hidden="true"
+        <button
+          type="button"
+          class="toolbar-button catalog-item"
+          draggable="true"
+          @dragstart="drag($event, sample)"
+          @dragend="emit('dragEnd')"
+          @click="emit('choose', sample)"
         >
-          <ShapeMark
-            :shape="sample"
-            :camera="paletteCamera(sample)"
-            :appearance="sample.style"
-            :plant="sample.plant"
-            :path-width-mm="sample.pathWidthMm"
-          />
-        </svg>
-        <span>{{ sample.name }}</span>
-      </button>
+          <svg
+            viewBox="0 0 52 36"
+            aria-hidden="true"
+          >
+            <ShapeMark
+              :shape="sample"
+              :camera="paletteCamera(sample)"
+              :appearance="sample.style"
+              :plant="sample.plant"
+              :path-width-mm="sample.pathWidthMm"
+            />
+          </svg>
+          <span>{{ sample.name }}</span>
+        </button>
+        <button
+          v-if="removable"
+          type="button"
+          class="toolbar-button danger-action catalog-remove"
+          :aria-label="`Удалить образец «${sample.name}»`"
+          title="Удалить образец"
+          @click="emit('remove', sample.id)"
+        >
+          ×
+        </button>
+      </div>
     </div>
   </section>
 </template>

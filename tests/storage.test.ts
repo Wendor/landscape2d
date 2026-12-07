@@ -39,7 +39,10 @@ describe('project files', () => {
           visible: false,
           locked: true,
           groupId,
-          style: { ...createObject({ id: 'tmp', kind: 'circle', center: { x: 0, y: 0 }, radiusMm: 100 }).style, fillEnabled: false },
+          style: {
+            ...createObject({ id: 'tmp', kind: 'circle', center: { x: 0, y: 0 }, radiusMm: 100 }).style,
+            fillEnabled: false, strokeOpacity: .4,
+          },
         },
       ],
       annotations: [

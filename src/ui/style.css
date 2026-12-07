@@ -539,14 +539,14 @@ button:disabled { cursor: default; opacity: .45; }
 .shape-mark.open-shape { fill: none; }
 .styled-mark .shape-mark {
   fill: var(--object-fill); fill-opacity: var(--object-opacity); stroke: var(--object-stroke);
-  stroke-width: var(--object-width); stroke-dasharray: var(--object-dash);
+  stroke-opacity: var(--object-stroke-opacity); stroke-width: var(--object-width); stroke-dasharray: var(--object-dash);
 }
 .styled-mark .shape-mark.open-shape { fill: none; }
-.styled-mark.selected-mark .shape-mark { stroke: var(--accent); stroke-width: 2.4; }
-.walkway-mark polyline, .walkway-mark path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.walkway-border { stroke: var(--object-stroke); }
+.styled-mark.selected-mark .shape-mark { stroke: var(--accent); stroke-width: 2.4; stroke-opacity: 1; }
+.walkway-border, .walkway-fill { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.walkway-border { stroke: var(--object-stroke); stroke-opacity: var(--object-stroke-opacity); }
 .walkway-fill { stroke: var(--object-fill); stroke-opacity: var(--object-opacity); }
-.selected-mark .walkway-border { stroke: var(--accent); }
+.selected-mark .walkway-border { stroke: var(--accent); stroke-opacity: 1; }
 .plant-symbol { stroke: var(--object-stroke); stroke-width: 1; fill: var(--object-stroke); }
 .placement-preview { opacity: .7; pointer-events: none; }
 
@@ -593,6 +593,7 @@ button:disabled { cursor: default; opacity: .45; }
 .annotation-layer .broken-annotation line { stroke: var(--danger); stroke-dasharray: 4 2; }
 .annotation-layer .broken-annotation text { fill: var(--danger); }
 .annotation-leader-handle { fill: var(--accent); stroke: #ffffff; stroke-width: 1.2; cursor: move; }
+.label-settings { min-inline-size: 0; display: grid; gap: 6px; margin: 0; padding: 6px; border: 1px solid var(--line); }
 
 .canvas-hud {
   position: absolute;
@@ -1185,8 +1186,11 @@ h1 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 650; }
 }
 
 .catalog-items { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.catalog-tile { position: relative; min-width: 0; }
 .catalog-item {
   display: grid;
+  width: 100%;
+  height: 100%;
   min-height: 62px;
   grid-template-rows: 34px auto;
   place-items: center;
@@ -1194,6 +1198,15 @@ h1 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 650; }
   font-size: 12px;
 }
 .catalog-item svg { width: 50px; height: 34px; }
+.catalog-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  line-height: 1;
+}
 
 .studio-toast {
   position: fixed;

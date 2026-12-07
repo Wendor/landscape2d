@@ -15,6 +15,7 @@ export interface Dimension {
   first: DimensionAnchor
   second: DimensionAnchor
   offsetMm: number
+  sizeMm?: number
   visible?: boolean
   locked?: boolean
   groupId?: string
@@ -34,10 +35,32 @@ export interface TextNote {
 }
 
 export type Annotation = Dimension | TextNote
+export type AnnotationDragPart = 'body' | 'leader' | 'offset'
+
+export function shiftAnnotation(note: Annotation, delta: Point, part: AnnotationDragPart): Annotation {
+  if (note.kind === 'dimension') {
+    if (!distance(note.first.point, note.second.point)) return note
+    const { normal } = dimensionGeometry(note)
+    return { ...note, offsetMm: note.offsetMm + delta.x * normal.x + delta.y * normal.y }
+  }
+  const shift = (point: Point) => ({ x: point.x + delta.x, y: point.y + delta.y })
+  if (part === 'leader' && note.leader) return { ...note, leader: shift(note.leader) }
+  return {
+    ...note, position: shift(note.position),
+    ...(note.leader ? { leader: shift(note.leader) } : {}),
+  }
+}
+
+export function dimensionTextSize(note: Dimension): number {
+  return note.sizeMm ?? 2.9
+}
+
+export function notesLayerVisible(project: ProjectDocument): boolean {
+  return project.layers.some(({ id, visible }) => id === 'notes' && visible)
+}
 
 export function isAnnotationVisible(project: ProjectDocument, note: Annotation): boolean {
-  const layer = project.layers.find(({ id }) => id === 'notes')
-  if (!layer?.visible || note.visible === false) return false
+  if (!notesLayerVisible(project) || note.visible === false) return false
   if (note.groupId) {
     const group = project.groups.find(({ id }) => id === note.groupId)
     if (group && !group.visible) return false

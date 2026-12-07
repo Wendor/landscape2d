@@ -1,7 +1,7 @@
 import fontkit from '@pdf-lib/fontkit'
 import {
   PDFDocument, LineCapStyle, LineJoinStyle, appendBezierCurve, clip, closePath, degrees, endPath,
-  fill, lineTo, moveTo, popGraphicsState, pushGraphicsState, rgb, setDashPattern, setFillingColor,
+  fill, grayscale, lineTo, moveTo, popGraphicsState, pushGraphicsState, rectangle, rgb, setDashPattern, setFillingColor,
   setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingColor, stroke,
 } from 'pdf-lib'
 import type { PDFName, PDFOperator } from 'pdf-lib'
@@ -65,6 +65,30 @@ export async function writePdf(sheet: PrintSheet, fontBytes: Uint8Array): Promis
     ]
   }
 
+  function walkwayOutlineMask(mark: PaperPath, width: number, commands: PDFOperator[]) {
+    const pad = (width + mark.style.strokeMm) / 2 + 1
+    const left = pt(mark.bounds.min.x - pad)
+    const right = pt(mark.bounds.max.x + pad)
+    const bottom = y(mark.bounds.max.y + pad)
+    const top = y(mark.bounds.min.y - pad)
+    const mask = document.context.flateStream([
+      setFillingColor(grayscale(1)), rectangle(left, bottom, right - left, top - bottom), fill(),
+      setStrokingColor(grayscale(0)), setLineWidth(pt(width)),
+      setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round), ...commands, stroke(),
+    ].map(String).join('\n'), {
+      Type: 'XObject',
+      Subtype: 'Form',
+      BBox: [left, bottom, right, top],
+      Group: { S: 'Transparency', CS: 'DeviceGray', I: true },
+      Resources: {},
+    })
+    const state = document.context.obj({
+      Type: 'ExtGState',
+      SMask: { S: 'Luminosity', G: document.context.register(mask), BC: [1] },
+    })
+    return setGraphicsState(page.node.newExtGState('PathOutline', state))
+  }
+
   function path(mark: PaperPath) {
     const commands = pathCommands(mark)
     const style = mark.style
@@ -75,16 +99,18 @@ export async function writePdf(sheet: PrintSheet, fontBytes: Uint8Array): Promis
       if (hatch.length) page.pushOperators(pushGraphicsState(), opacity(.60 * style.opacity), ...commands,
         clip(), endPath(), ...hatch.flatMap(line), popGraphicsState())
     }
-    const width = (mark.width ?? 0) + style.strokeMm
-    if (width > 0) page.pushOperators(
-      pushGraphicsState(), setLineWidth(pt(width)), setStrokingColor(color(style.stroke)),
-      setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round),
-      setDashPattern(printDash[style.strokeType].map(pt), 0), ...commands, stroke(), popGraphicsState(),
-    )
-    if (mark.width && style.opacity > 0) page.pushOperators(
+    if (mark.width && style.fillEnabled !== false && style.opacity > 0) page.pushOperators(
       pushGraphicsState(), opacity(style.opacity), setLineWidth(pt(mark.width)), setStrokingColor(color(style.fill)),
       setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round),
       ...commands, stroke(), popGraphicsState(),
+    )
+    const strokeOpacity = style.strokeOpacity ?? 1
+    if (style.strokeMm > 0 && strokeOpacity > 0) page.pushOperators(
+      pushGraphicsState(), opacity(strokeOpacity),
+      ...(mark.width ? [walkwayOutlineMask(mark, mark.width, commands)] : []),
+      setLineWidth(pt((mark.width ?? 0) + style.strokeMm)), setStrokingColor(color(style.stroke)),
+      setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round),
+      setDashPattern(printDash[style.strokeType].map(pt), 0), ...commands, stroke(), popGraphicsState(),
     )
   }
 

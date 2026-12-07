@@ -3,18 +3,20 @@ import { computed, onMounted, onUnmounted, ref, shallowReactive, useId, watch } 
 import { classifyWheelAction, fitCamera, screenToWorld, worldToScreen, zoomAt } from '../editor/camera'
 import type { Camera, Viewport, WheelGestureState } from '../editor/camera'
 import type { Annotation, DimensionAnchor } from '../domain/annotations'
+import { shiftAnnotation } from '../domain/annotations'
 import type { PlotStyle } from '../domain/project'
 import AnnotationLayer from './AnnotationLayer.vue'
 import type { SceneObject, ShapeStyle } from '../domain/scene'
 import type { DrawingTool, Line, Plot, Point, Polygon, Rectangle, Vertex } from '../domain/shapes'
-import { formatMeasurement, formatMetres } from '../domain/units'
-import { arcFromBend, arcPoint } from '../geometry/arcs'
+import { formatMetres } from '../domain/units'
+import { arcFromBend } from '../geometry/arcs'
 import type { SharedBoundary, SharedSeamEntry } from '../geometry/topology'
 import type { Bounds } from '../geometry/primitives'
 import {
   boundsOf, cross, crossesOrTouches, distance, projectToEdge,
-  rotatePoint, shapeBounds, shapeEdges, shapeMetrics, shapeVertices, signedArea,
+  rotatePoint, shapeBounds, shapeEdges, shapeVertices,
 } from '../geometry/primitives'
+import { annotationLabelBounds, automaticLabelSize, createLabelPlacement, edgeLabels, placeEdgeLabel, placeObjectLabels } from '../render/annotationLayout'
 import { cornerLimit } from '../geometry/contourEditing'
 import { previewSample } from '../catalog/catalog'
 import { chooseSnap, constrainAngle, quantize, snapObjectDelta } from '../editor/snapping'
@@ -53,6 +55,7 @@ const props = defineProps<{
   pickedMarks: readonly DimensionAnchor[]
   annotating?: Annotation['kind']
   notesEditable: boolean
+  notesVisible: boolean
   preview: boolean
   tool?: DrawingTool | 'boundary'
   draft: readonly Point[]
@@ -218,6 +221,11 @@ const bottom = computed(() => topLeft.value.y + rectHeight.value)
 const right = computed(() => topLeft.value.x + rectWidth.value)
 const origin = computed(() => worldToScreen(camera.value, { x: 0, y: 0 }))
 const currentScreen = computed(() => pointer.value && worldToScreen(camera.value, pointer.value.point))
+const rulerCursor = computed(() =>
+  !pannable.value && (props.tool || props.measureMode) && pointer.value
+    ? pointer.value.point
+    : cursorWorld.value,
+)
 
 const plotAppearance = computed<ShapeStyle | undefined>(() => {
   const style = props.plotStyle
@@ -270,34 +278,6 @@ function stagePatternId(style?: ShapeStyle) {
   if (!style || style.fillEnabled === false || style.pattern === 'solid') return undefined
   return sharedPatterns.value.get(patternStyleKey(style))?.id
 }
-
-const objectLabels = computed(() => renderedShapes.value.flatMap((shape) => {
-  if (!shape.showLabel && !shape.showArea) return []
-  const lines = [
-    ...(shape.showLabel && shape.name.trim() ? [shape.name.trim()] : []),
-    ...(shape.showArea && shape.kind !== 'line' ? [`${formatMeasurement(shapeMetrics(shape).areaM2)} м²`] : []),
-  ]
-  if (!lines.length) return []
-  const box = shapeBounds(shape)
-  const center = worldToScreen(camera.value, { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2 })
-  const baseFont = 2.8 * (props.scaleDenominator ?? 200) * camera.value.scale
-  const isSelected = props.selected.includes(shape.id)
-  let fontSize = baseFont
-  if (shape.kind !== 'line') {
-    const screenW = (box.max.x - box.min.x) * camera.value.scale
-    const screenH = (box.max.y - box.min.y) * camera.value.scale
-    const maxChars = Math.max(...lines.map((line) => line.length))
-    const fitByW = maxChars > 0 ? (screenW * 0.88) / (maxChars * 0.62) : baseFont
-    const fitByH = (screenH * 0.85) / (lines.length * 1.25)
-    const fitted = Math.min(baseFont, fitByW, fitByH)
-    if (!isSelected && fitted < 7) return []
-    fontSize = isSelected ? Math.max(8, Math.min(baseFont, 12)) : fitted
-  } else if (!isSelected && fontSize < 7) {
-    return []
-  }
-  const y = center.y - ((lines.length - 1) * fontSize * 1.2) / 2
-  return [{ id: shape.id, x: center.x, y, fontSize, lines }]
-}))
 
 function boxCorners(start: Point, current: Point, shift: boolean, alt: boolean): [Point, Point] {
   let dx = current.x - start.x
@@ -717,60 +697,68 @@ const renderedUserGuides = computed(() => {
   })
 })
 
-const sideLengthLabels = computed(() => {
-  if (!props.showEdgeLengths || props.tool) return []
-  const sources: Array<{ shape: Plot | Line; minPx: number }> = []
-  if (activePlot.value.kind === 'polygon' && props.showPlot && !props.contourMode) {
-    sources.push({ shape: activePlot.value, minPx: 32 })
+const renderedAnnotations = computed(() => {
+  const drag = noteDrag.value
+  if (!drag?.moved) return props.annotations
+  return props.annotations.map((note) => note.id === drag.id ? shiftAnnotation(note, drag.delta, drag.part) : note)
+})
+
+let labelContext: CanvasRenderingContext2D | null | undefined
+const labelWidths = new Map<string, number>()
+
+function measureLabel(text: string, size: number) {
+  const cached = labelWidths.get(text)
+  if (cached !== undefined) return cached * size
+  if (labelContext === undefined) {
+    labelContext = document.createElement('canvas').getContext('2d')
+    if (labelContext) labelContext.font = `600 100px ${getComputedStyle(document.documentElement).fontFamily}`
   }
-  if (props.activeContour) {
-    sources.push({ shape: props.activeContour, minPx: 28 })
-  } else if (selectedObjects.value.length === 1 && selectedObjects.value[0].kind === 'polygon') {
-    sources.push({ shape: selectedObjects.value[0], minPx: 36 })
+  const units = labelContext ? labelContext.measureText(text).width / 100 : text.length * .8
+  if (labelWidths.size >= 1024) labelWidths.clear()
+  labelWidths.set(text, units)
+  return units * size
+}
+
+const automaticLabels = computed(() => {
+  const objects: Array<{ id: string; x: number; y: number; fontSize: number; lines: string[] }> = []
+  const edges: Array<{ key: string; x: number; y: number; fontSize: number; text: string }> = []
+  if (!props.notesVisible) return { objects, edges }
+  const screen = (point: Point) => worldToScreen(camera.value, point)
+  const shapeScreen = (point: Point, id: string) => {
+    const gesture = selectDrag.value
+    const delta = gesture?.moving.includes(id) ? gesture.delta : undefined
+    return screen(delta ? { x: point.x + delta.x, y: point.y + delta.y } : point)
+  }
+  const textScale = (props.scaleDenominator ?? 200) * camera.value.scale
+  const reserve = createLabelPlacement(
+    renderedAnnotations.value.map((note) => annotationLabelBounds(note, screen, textScale, measureLabel, true)), measureLabel,
+  )
+
+  const fontSize = (shape: SceneObject) => Math.max(8, (shape.labelLayout?.sizeMm ?? automaticLabelSize) * textScale)
+  for (const { id, position, size, lines } of placeObjectLabels(renderedShapes.value, shapeScreen, fontSize, reserve)) {
+    objects.push({ id, x: position.x, y: position.y - (lines.length - 1) * size * .6, fontSize: size, lines })
   }
 
-  const result: Array<{ key: string; x: number; y: number; text: string }> = []
-  for (const { shape, minPx } of sources) {
-    const edges = shapeEdges(shape)
-    if (!edges.length) continue
-    let sign = 1
-    if (shape.kind === 'polygon') {
-      const sample = edges.flatMap((e) => e.arc ? [e.start, arcPoint(e.arc, 0.5)] : [e.start])
-      sign = sample.length >= 3 && signedArea(sample) < 0 ? -1 : 1
-    }
-    edges.forEach((edge, index) => {
-      const lengthMm = edge.arc ? edge.arc.radius * Math.abs(edge.arc.sweep) : distance(edge.start, edge.end)
-      if (lengthMm * camera.value.scale < minPx) return
-      const mid = edge.arc
-        ? arcPoint(edge.arc, 0.5)
-        : { x: (edge.start.x + edge.end.x) / 2, y: (edge.start.y + edge.end.y) / 2 }
-      const midScreen = worldToScreen(camera.value, mid)
-      const s1 = worldToScreen(camera.value, edge.start)
-      const s2 = worldToScreen(camera.value, edge.end)
-      const sLen = Math.hypot(s2.x - s1.x, s2.y - s1.y) || 1
-      let nx = -(s2.y - s1.y) / sLen
-      let ny = (s2.x - s1.x) / sLen
-      if (shape.kind === 'polygon') {
-        nx = ((s2.y - s1.y) / sLen) * sign
-        ny = (-(s2.x - s1.x) / sLen) * sign
-        if (edge.arc) {
-          const centerScreen = worldToScreen(camera.value, edge.arc.center)
-          const dot = (midScreen.x - centerScreen.x) * nx + (midScreen.y - centerScreen.y) * ny
-          if ((edge.arc.sweep * sign > 0 && dot < 0) || (edge.arc.sweep * sign < 0 && dot > 0)) {
-            nx = -nx
-            ny = -ny
-          }
-        }
-      }
-      result.push({
-        key: `len-${shape.id}-${index}`,
-        x: midScreen.x + nx * 12,
-        y: midScreen.y + ny * 12,
-        text: formatMetres(lengthMm),
-      })
-    })
+  if (props.tool) return { objects, edges }
+  const sources = new Map<string, { shape: Plot | SceneObject | Line; size: number; persistent: boolean }>()
+  const add = (shape: Plot | SceneObject | Line, size = 11, persistent = false) =>
+    sources.set(shape.id, { shape, size, persistent })
+  for (const shape of renderedShapes.value) {
+    if (shape.showDimensions) add(shape, fontSize(shape), true)
   }
-  return result
+  if (props.showEdgeLengths) {
+    if (props.showPlot && !props.preview) add(activePlot.value)
+    const focused = props.activeContour ?? (selectedObjects.value.length === 1 ? selectedObjects.value[0] : undefined)
+    if (focused && !sources.has(focused.id)) add(focused)
+  }
+  for (const { shape, size, persistent } of sources.values()) {
+    for (const label of edgeLabels(shape)) {
+      if (!persistent && label.length * camera.value.scale < Math.max(24, measureLabel(label.text, size))) continue
+      const position = placeEdgeLabel(label, (point) => shapeScreen(point, shape.id), size, reserve, persistent)
+      if (position) edges.push({ key: label.key, ...position, fontSize: size, text: label.text })
+    }
+  }
+  return { objects, edges }
 })
 
 function scheduleScaleCommit(immediate = false) {
@@ -1004,6 +992,11 @@ function resolvePointer(event: MouseEvent, excludedVertex?: string) {
     return { point }
   }
   return snap
+}
+
+function leavePointerFocus() {
+  const active = document.activeElement
+  if (active instanceof HTMLElement || active instanceof SVGElement) active.blur()
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -1505,13 +1498,6 @@ function stopDrag(event: PointerEvent) {
   }
 }
 
-function dragTransform(id: string) {
-  const current = selectDrag.value
-  return current?.delta && current.moving.includes(id)
-    ? `translate(${current.delta.x * camera.value.scale} ${-current.delta.y * camera.value.scale})`
-    : undefined
-}
-
 function stageDragTransform(id: string) {
   const current = selectDrag.value
   return current?.delta && current.moving.includes(id)
@@ -1656,7 +1642,7 @@ defineExpose({
         v-if="!preview"
         :camera="camera"
         :viewport="viewport"
-        :cursor-world="cursorWorld"
+        :cursor-world="rulerCursor"
         @start-guide="startNewGuide"
       />
       <div
@@ -1684,6 +1670,7 @@ defineExpose({
           @dblclick="onDoubleClick"
           @pointerleave="onPointerLeave"
           @pointerdown="onPointerDown"
+          @mousedown.left.prevent="leavePointerFocus"
           @pointermove="onPointerMove"
           @pointerup="stopDrag"
           @pointercancel="stopDrag"
@@ -1738,19 +1725,18 @@ defineExpose({
             />
           </g>
           <g
-            v-if="objectLabels.length"
+            v-if="automaticLabels.objects.length"
             class="shape-labels-layer"
             pointer-events="none"
           >
             <text
-              v-for="item in objectLabels"
+              v-for="item in automaticLabels.objects"
               :key="`lbl-${item.id}`"
               class="shape-auto-label"
               text-anchor="middle"
               :x="item.x"
               :y="item.y"
               :font-size="item.fontSize"
-              :transform="dragTransform(item.id)"
             >
               <tspan
                 v-for="(line, index) in item.lines"
@@ -1763,7 +1749,7 @@ defineExpose({
             </text>
           </g>
           <g
-            v-if="rectangle && !tool && showPlot"
+            v-if="preview && rectangle && !tool && showPlot"
             pointer-events="none"
           >
             <path
@@ -1816,14 +1802,15 @@ defineExpose({
           </g>
 
           <g
-            v-if="sideLengthLabels.length"
+            v-if="automaticLabels.edges.length"
             class="side-lengths-layer"
             pointer-events="none"
           >
             <text
-              v-for="item in sideLengthLabels"
+              v-for="item in automaticLabels.edges"
               :key="item.key"
               class="side-length-text"
+              :style="{ fontSize: `${item.fontSize}px` }"
               :x="item.x"
               :y="item.y"
               text-anchor="middle"
@@ -1965,13 +1952,12 @@ defineExpose({
           </g>
 
           <AnnotationLayer
-            :annotations="annotations"
+            :annotations="renderedAnnotations"
             :picked="pickedMarks"
             :camera="camera"
             :scale-denominator="scaleDenominator"
             :placing="!!annotating || !!tool || !!placement || pannable"
             :editable="notesEditable"
-            :drag-delta="noteDrag?.moved ? { id: noteDrag.id, part: noteDrag.part, delta: noteDrag.delta } : undefined"
             @select="onAnnotationClick"
             @edit="emit('annotationSelect', $event)"
             @drag-start="startNoteDrag"
@@ -2272,7 +2258,7 @@ defineExpose({
         </button>
       </div>
       <span class="status-coords">
-        {{ cursorWorld ? `X: ${formatCoord(cursorWorld.x)} · Y: ${formatCoord(cursorWorld.y)}` : 'X: — · Y: —' }}
+        {{ rulerCursor ? `X: ${formatCoord(rulerCursor.x)} · Y: ${formatCoord(rulerCursor.y)}` : 'X: — · Y: —' }}
       </span>
       <slot name="status" />
     </div>

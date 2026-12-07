@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test'
 
+test('rulers follow the snapped point while drafting a site boundary', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Начертить по точкам' }).click()
+  const drawing = page.getByLabel('Чертёж участка')
+  await drawing.hover({ position: { x: 123, y: 81 } })
+  const marker = drawing.locator('.drawing-draft .snap-marker')
+  const top = page.locator('.ruler-top .ruler-cursor')
+  const left = page.locator('.ruler-left .ruler-cursor')
+  await expect(top).toHaveAttribute('x1', (await marker.getAttribute('cx'))!)
+  await expect(left).toHaveAttribute('y1', (await marker.getAttribute('cy'))!)
+
+  await page.getByLabel('Шаг').selectOption('1000')
+  await page.getByRole('checkbox', { name: 'Привязка', exact: true }).uncheck()
+  await drawing.hover({ position: { x: 123, y: 81 } })
+  await expect(marker).toHaveCount(0)
+  await expect(top).toHaveAttribute('x1', '123')
+  await expect(left).toHaveAttribute('y1', '81')
+})
+
 test('draws and corrects an exact L-shaped site and saves the vertices', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Начертить по точкам' }).click()

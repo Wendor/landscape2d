@@ -2,6 +2,7 @@ import type { SceneObject } from '../domain/scene'
 import type { Point, Polygon } from '../domain/shapes'
 import type { Result } from '../domain/units'
 import { arcPoint } from './arcs'
+import { pathFootprint, unionFootprints } from './pathFootprint'
 import { contourIssue, cross, distance, geometryToleranceMm as tolerance, rotatePoint, shapeEdges, signedArea } from './primitives'
 import { mergeShapes, sharedBoundaries } from './topology'
 
@@ -338,17 +339,25 @@ export function booleanRings(
   return { outers, holes }
 }
 
+function contourLabels({ showLabel, showArea, showDimensions, labelLayout }: SceneObject) {
+  return {
+    ...(showLabel ? { showLabel: true } : {}),
+    ...(showArea ? { showArea: true } : {}),
+    ...(showDimensions ? { showDimensions: true } : {}),
+    ...(labelLayout ? { labelLayout } : {}),
+  }
+}
+
 function ringToContour(template: SceneObject, id: string, ring: readonly Point[]): Result<Contour> {
   const vertices = simplifyRing(ring).map((point) => ({ id: crypto.randomUUID(), x: point.x, y: point.y }))
   const contour: Contour = {
     id,
     kind: 'polygon',
     name: template.name,
-    family: template.family,
+    family: template.family === 'path' ? 'figure' : template.family,
     layerId: template.layerId,
     style: { ...template.style },
-    ...(template.showLabel ? { showLabel: true } : {}),
-    ...(template.showArea ? { showArea: true } : {}),
+    ...contourLabels(template),
     vertices,
   }
   const issue = contourIssue(contour)
@@ -379,19 +388,45 @@ export function ringsOverlapOrTouch(ringA: readonly Point[], ringB: readonly Poi
   return false
 }
 
+export function canUnionShapes(shapes: readonly SceneObject[]): boolean {
+  return shapes.length >= 2 && shapes.every(({ kind, plant, pathWidthMm }) =>
+    !plant && (kind !== 'line' || Number.isFinite(pathWidthMm) && (pathWidthMm ?? 0) > 0),
+  )
+}
+
 export function unionShapes(shapes: readonly SceneObject[]): Result<Contour> {
-  if (shapes.length < 2) return { ok: false, error: 'Выберите две или более замкнутых фигур.' }
-  if (shapes.some((shape) => shape.kind === 'line' || shape.plant)) {
-    return { ok: false, error: 'Объединение доступно только для замкнутых фигур без условных знаков растений.' }
+  if (!canUnionShapes(shapes)) {
+    return { ok: false, error: 'Выберите две или более замкнутых фигур или дорожек.' }
   }
   const primary = shapes[0]
+  if (shapes.some(({ kind }) => kind === 'line')) {
+    const footprints = shapes.map((shape) => shape.kind === 'line'
+      ? pathFootprint(shape, shape.pathWidthMm ?? 0)
+      : [toLinearRing(shape)],
+    )
+    if (footprints.some(([outer]) => !outer || outer.length < 3)) {
+      return { ok: false, error: 'Не удалось построить контур одной из дорожек или фигур.' }
+    }
+    try {
+      const polygons = unionFootprints(footprints)
+      if (polygons.length !== 1) {
+        return { ok: false, error: 'Для общего контура фигуры должны перекрываться или иметь общий отрезок.' }
+      }
+      if (polygons[0].length > 1) {
+        return { ok: false, error: 'Общий контур образует внутреннее отверстие.' }
+      }
+      return ringToContour(primary, primary.id, polygons[0][0])
+    } catch {
+      return { ok: false, error: 'Не удалось объединить контуры дорожек и фигур.' }
+    }
+  }
   if (shapes.length === 2) {
     const inter = booleanRings(toLinearRing(shapes[0]), toLinearRing(shapes[1]), 'intersection')
     if (!inter.outers.length) {
       const seams = sharedBoundaries(shapes[0], shapes[1])
       if (seams.length) {
         const merged = mergeShapes(shapes[0], shapes[1], seams[0], 'first')
-        if (merged.ok) return merged
+        if (merged.ok) return { ok: true, value: { ...merged.value, ...contourLabels(primary) } }
       }
     }
   }

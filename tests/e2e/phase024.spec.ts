@@ -73,12 +73,44 @@ test('performs union, split by shape and offset on overlapping shapes', async ({
 
   await page.getByRole('button', { name: 'Зона А', exact: true }).click()
   await page.getByRole('button', { name: 'Зона Б', exact: true }).click({ modifiers: ['Shift'] })
-  await page.getByRole('button', { name: 'Объединить контуры (Union)' }).click()
+  await page.getByRole('button', { name: 'Объединить выбранные' }).click()
   await expect(drawing.locator('[data-shape-id]')).toHaveCount(1)
 
   await page.getByText('Отступ контура (Offset)', { exact: true }).click()
   await page.getByRole('button', { name: 'Наружу' }).click()
   await expect(drawing.locator('[data-shape-id]')).toHaveCount(2)
+})
+
+test('joins two overlapping walkways from the selection controls and restores the joined contour', async ({ page }) => {
+  const project = createProject(20_000, 30_000)
+  project.shapes = [4_000, 8_000].map((x, index) => ({
+    ...createObject({
+      id: `walkway-${index}`, kind: 'line', vertices: [
+        { id: `start-${index}`, x, y: 10_000, bendMm: index ? -2_000 : 2_000 },
+        { id: `end-${index}`, x: x + 4_000, y: 10_000 },
+      ],
+    }),
+    family: 'path',
+    name: `Дорожка ${index + 1}`,
+    pathWidthMm: 1200,
+  }))
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'overlapping-walkways.landplan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(serializeProject(project)),
+  })
+
+  await page.getByRole('button', { name: 'Дорожка 1', exact: true }).click()
+  await page.getByRole('button', { name: 'Дорожка 2', exact: true }).click({ modifiers: ['Shift'] })
+  await page.getByRole('button', { name: 'Объединить выбранные' }).click()
+  const drawing = page.getByLabel('Чертёж участка')
+  await expect(drawing.locator('[data-shape-id]')).toHaveCount(1)
+  await expect(page.getByRole('status').filter({ hasText: 'Сохранено' })).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Продолжить: План участка' }).click()
+  await expect(drawing.locator('[data-shape-id="walkway-0"] polygon')).toHaveCount(1)
 })
 
 test('aligns, flips, selects similar, accepts direct keyboard input, measures with ruler, drags guides and shows edge lengths', async ({ page }) => {

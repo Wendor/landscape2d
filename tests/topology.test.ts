@@ -128,6 +128,26 @@ it('unions overlapping shapes into one contour and splits shapes by another shap
   expect(cut.value.reduce((sum, item) => sum + shapeMetrics(item).areaM2, 0)).toBeCloseTo(24, 2)
 })
 
+it('unions overlapping curved walkways into a single reloadable area', () => {
+  const paths = Array.from({ length: 4 }, (_, index) => ({
+    ...createObject({
+      id: `walkway-${index}`, kind: 'line', vertices: [
+        { id: `from-${index}`, x: 0, y: index * 2000, bendMm: index % 2 ? -1000 : 1000 },
+        { id: `to-${index}`, x: 0, y: (index + 1) * 2000 },
+      ],
+    }),
+    family: 'path' as const,
+    pathWidthMm: 400,
+  }))
+  const merged = unionShapes(paths)
+  if (!merged.ok) throw new Error(merged.error)
+
+  expect(merged.value).toMatchObject({ id: paths[0].id, kind: 'polygon', style: paths[0].style })
+  expect(shapeMetrics(merged.value).areaM2).toBeCloseTo(4 * Math.PI * .4 + Math.PI * .2 ** 2, 2)
+  const project = { ...createProject(20_000, 30_000), shapes: [merged.value] }
+  expect(readProject(serializeProject(project))).toEqual({ ok: true, value: project })
+})
+
 it('offsets rectangles, circles, ellipses and curved polygons outward and inward', () => {
   const rect = rectangle(1000, 1000, 4000, 3000)
   const outRect = offsetShape(rect, 500)

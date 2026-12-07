@@ -124,17 +124,19 @@ describe('recorded PDF geometry', () => {
     }
   })
 
-  it('exports curved open lines (bendMm) as cubic bezier curves into vector PDF', async () => {
+  it('exports an unfilled curved walkway as a masked vector outline with its own opacity', async () => {
     const project = createProject(20_000, 30_000)
+    const arc = createObject({
+      id: 'arc-path',
+      kind: 'line',
+      vertices: [
+        { id: 'a1', x: 2000, y: 5000, bendMm: 1200 },
+        { id: 'a2', x: 10_000, y: 5000 },
+      ],
+    }, 'surfaces')
     const arcLine = {
-      ...createObject({
-        id: 'arc-path',
-        kind: 'line' as const,
-        vertices: [
-          { id: 'a1', x: 2000, y: 5000, bendMm: 1200 },
-          { id: 'a2', x: 10_000, y: 5000 },
-        ],
-      }, 'surfaces'),
+      ...arc,
+      style: { ...arc.style, fillEnabled: false, strokeOpacity: .4 },
       pathWidthMm: 1000,
     }
     const sheet = buildSheet({ ...project, shapes: [arcLine] }, {
@@ -146,6 +148,11 @@ describe('recorded PDF geometry', () => {
       const pdf = await task.promise
       const page = await pdf.getPage(1)
       const operators = await page.getOperatorList()
+      const graphicsStates = operators.argsArray.flatMap((args, index) =>
+        operators.fnArray[index] === OPS.setGState ? args[0] as Array<[string, unknown]> : [],
+      )
+      expect(graphicsStates).toContainEqual(['SMask', true])
+      expect(graphicsStates).toContainEqual(['CA', .4])
       let curves = 0
       operators.fnArray.forEach((op, index) => {
         if (op !== OPS.constructPath) return

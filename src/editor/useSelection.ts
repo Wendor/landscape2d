@@ -172,7 +172,7 @@ export function useSelection(getProject: () => ProjectDocument | undefined, appl
   }
 
   function edit(
-    update: Partial<Pick<SceneObject, 'name' | 'layerId' | 'showLabel' | 'showArea'>>,
+    update: Partial<Pick<SceneObject, 'name' | 'layerId' | 'showLabel' | 'showArea' | 'showDimensions' | 'labelLayout'>>,
     style: Partial<ShapeStyle> = {},
   ) {
     const project = getProject()

@@ -1,12 +1,12 @@
-import { dimensionGeometry, visibleAnnotations } from '../domain/annotations'
+import { dimensionGeometry, dimensionTextSize, notesLayerVisible, visibleAnnotations } from '../domain/annotations'
 import type { ProjectDocument } from '../domain/project'
 import { createObject, visibleObjects } from '../domain/scene'
 import type { SceneObject, ShapeStyle } from '../domain/scene'
 import type { Point } from '../domain/shapes'
-import { formatMeasurement } from '../domain/units'
 import { arcCubicPieces, arcExtrema } from '../geometry/arcs'
-import { boundsOf, rotatePoint, shapeBounds, shapeEdges, shapeMetrics } from '../geometry/primitives'
+import { boundsOf, rotatePoint, shapeBounds, shapeEdges } from '../geometry/primitives'
 import type { Bounds } from '../geometry/primitives'
+import { annotationLabelBounds, automaticLabelSize, createLabelPlacement, dimensionLabelGap, edgeLabels, placeEdgeLabel, placeObjectLabels } from '../render/annotationLayout'
 import { plantLines } from '../render/plantSymbol'
 import { plantingLegend } from '../render/legend'
 
@@ -174,28 +174,31 @@ export function planMarks(project: ProjectDocument, denominator: number, measure
     }
   }
 
-  for (const object of objects) {
-    if (object.showLabel || object.showArea) {
-      const lines = [
-        ...(object.showLabel && object.name.trim() ? [object.name.trim()] : []),
-        ...(object.showArea && object.kind !== 'line' ? [`${formatMeasurement(shapeMetrics(object).areaM2)} м²`] : []),
-      ]
-      if (lines.length) {
-        const box = shapeBounds(object)
-        const center = locate({ x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2 })
-        const size = 2.8
-        const totalHeight = lines.length * size * 1.2
-        lines.forEach((lineText, index) => {
-          const width = measure(lineText, size)
-          const yPos = center.y - totalHeight / 2 + (index + 0.85) * size * 1.2
-          marks.push(paperText(lineText, { x: center.x - width / 2, y: yPos }, size, { color: monochrome ? '#1e1e1e' : ink }))
-        })
+  if (notesLayerVisible(project)) {
+    const notes = visibleAnnotations(project)
+    const reserve = createLabelPlacement(notes.map((note) => annotationLabelBounds(note, locate, 1, measure)), measure)
+    const fontSize = (object: SceneObject) => object.labelLayout?.sizeMm ?? automaticLabelSize
+    for (const { lines, position, size } of placeObjectLabels(objects, locate, fontSize, reserve)) {
+      lines.forEach((text, index) => {
+        marks.push(paperText(text, {
+          x: position.x - measure(text, size) / 2,
+          y: position.y + (index - (lines.length - 1) / 2) * size * 1.2 + size * .35,
+        }, size))
+      })
+    }
+    for (const object of objects) {
+      if (!object.showDimensions) continue
+      const size = fontSize(object)
+      for (const label of edgeLabels(object)) {
+        const position = placeEdgeLabel(label, locate, size, reserve, true)
+        if (position) {
+          marks.push(paperText(label.text, {
+            x: position.x - measure(label.text, size) / 2, y: position.y + size * .35,
+          }, size, { color }))
+        }
       }
     }
-  }
-
-  if (project.layers.some((layer) => layer.id === 'notes' && layer.visible)) {
-    for (const note of visibleAnnotations(project)) {
+    for (const note of notes) {
       if (note.kind === 'dimension') {
         const { lines, start, end, textAt, text, broken } = dimensionGeometry(note)
         const style = broken ? '#a3362b' : color
@@ -205,8 +208,8 @@ export function planMarks(project: ProjectDocument, denominator: number, measure
           marks.push(paperLine({ x: tick.x - .8, y: tick.y + .8 }, { x: tick.x + .8, y: tick.y - .8 }, .22, style))
         }
         const label = locate(textAt)
-        const size = 2.9
-        marks.push(paperText(text, { x: label.x - measure(text, size) / 2, y: label.y - 1.65 }, size, { color: style }))
+        const size = dimensionTextSize(note)
+        marks.push(paperText(text, { x: label.x - measure(text, size) / 2, y: label.y - dimensionLabelGap(size) }, size, { color: style }))
         continue
       }
       const position = locate(note.position)

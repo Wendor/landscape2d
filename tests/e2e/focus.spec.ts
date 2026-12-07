@@ -43,3 +43,15 @@ test('Tab restores a visible focus indicator after pointer use', async ({ page }
   await expect(select).toBeFocused()
   await expect(select).toHaveCSS('outline-style', 'solid')
 })
+
+test('clicking the canvas does not focus it, while Tab can', async ({ page }) => {
+  const drawing = page.getByLabel('Чертёж участка')
+  await drawing.click({ position: { x: 10, y: 10 } })
+  await expect(drawing).not.toBeFocused()
+
+  const previous = page.getByRole('button', { name: 'Перемещать вид' })
+  await previous.focus()
+  await page.keyboard.press('Tab')
+  await expect(drawing).toBeFocused()
+  await expect(drawing).toHaveCSS('outline-style', 'solid')
+})

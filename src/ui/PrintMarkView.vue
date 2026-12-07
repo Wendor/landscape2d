@@ -2,9 +2,11 @@
 import { computed, useId } from 'vue'
 import { hatches, ink, pathData, printDash } from '../print/scene'
 import type { PaperMark } from '../print/scene'
+import PathOutlineMask from './PathOutlineMask.vue'
 
 const props = defineProps<{ mark: PaperMark; overflow?: boolean }>()
 const id = useId()
+const outlineId = useId()
 const path = computed(() => props.mark.kind === 'path' ? pathData(props.mark) : '')
 const stripes = computed(() => props.mark.kind === 'path' && !props.overflow ? hatches(props.mark) : [])
 </script>
@@ -59,17 +61,7 @@ const stripes = computed(() => props.mark.kind === 'path' && !props.overflow ? h
       </g>
     </template>
     <path
-      v-if="overflow || mark.style.strokeMm > 0 || mark.width"
-      :d="path"
-      fill="none"
-      :stroke="overflow ? '#b13d31' : mark.style.stroke"
-      :stroke-width="(mark.width ?? 0) + (overflow ? .65 : mark.style.strokeMm)"
-      :stroke-dasharray="printDash[mark.style.strokeType].join(' ')"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
-    <path
-      v-if="!overflow && mark.width && mark.style.opacity > 0"
+      v-if="!overflow && mark.width && mark.style.fillEnabled !== false && mark.style.opacity > 0"
       :d="path"
       fill="none"
       :stroke="mark.style.fill"
@@ -78,5 +70,27 @@ const stripes = computed(() => props.mark.kind === 'path' && !props.overflow ? h
       stroke-linecap="round"
       stroke-linejoin="round"
     />
+    <template v-if="overflow || (mark.style.strokeMm > 0 && (mark.style.strokeOpacity ?? 1) > 0)">
+      <defs v-if="mark.width && !overflow">
+        <PathOutlineMask
+          :id="outlineId"
+          :trace="path"
+          :bounds="mark.bounds"
+          :width="mark.width"
+          :border="mark.style.strokeMm"
+        />
+      </defs>
+      <path
+        :d="path"
+        fill="none"
+        :mask="mark.width && !overflow ? `url(#${outlineId})` : undefined"
+        :stroke="overflow ? '#b13d31' : mark.style.stroke"
+        :stroke-opacity="overflow ? 1 : mark.style.strokeOpacity ?? 1"
+        :stroke-width="(mark.width ?? 0) + (overflow ? .65 : mark.style.strokeMm)"
+        :stroke-dasharray="printDash[mark.style.strokeType].join(' ')"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </template>
   </g>
 </template>
