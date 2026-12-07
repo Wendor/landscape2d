@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test'
+
+test('previews a signed bend and resets rounding to the original corner', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Создать участок' }).click()
+  await page.getByRole('button', { name: 'Изменить контур', exact: true }).click()
+  const drawing = page.getByLabel('Чертёж участка')
+  const path = drawing.locator('.plot-shape path')
+  await page.getByText('Изгиб ребра', { exact: true }).click()
+  await page.getByLabel('Прогиб ребра').fill('-1')
+  await expect(drawing.locator('.topology-preview path')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Применить изгиб' }).click()
+  await expect(path).toHaveCount(1)
+  await page.getByLabel('Прогиб ребра').fill('0')
+  await page.getByRole('button', { name: 'Применить изгиб' }).click()
+  await expect(path).toHaveCount(0)
+
+  await page.getByText('Скругление угла', { exact: true }).click()
+  await page.getByLabel('Радиус скругления').fill('1')
+  await page.getByRole('button', { name: 'Применить радиус' }).click()
+  await expect(path).toHaveCount(1)
+  await page.getByLabel('Радиус скругления').fill('0')
+  await page.getByRole('button', { name: 'Применить радиус' }).click()
+  await expect(path).toHaveCount(0)
+  await page.getByRole('button', { name: 'Отменить', exact: true }).click()
+  await expect(path).toHaveCount(1)
+})

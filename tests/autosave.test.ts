@@ -1,0 +1,56 @@
+import { expect, it, vi } from 'vitest'
+import { createProject } from '../src/domain/project'
+import { Autosave } from '../src/storage/autosave'
+import { ProjectStore } from '../src/storage/indexedDb'
+import type { SavedProject } from '../src/storage/indexedDb'
+
+it('finishes prior writes before advancing the last-project pointer', async () => {
+  vi.useFakeTimers()
+  const store = new ProjectStore()
+  const first = createProject(20_000, 30_000)
+  const next = createProject(25_000, 30_000)
+  let releaseRead!: () => void
+  const waiting = new Promise<SavedProject | undefined>((resolve) => {
+    releaseRead = () => resolve(undefined)
+  })
+  vi.spyOn(store, 'read').mockImplementation((id) =>
+    id === first.id ? waiting : Promise.resolve(undefined),
+  )
+  const writes: string[] = []
+  vi.spyOn(store, 'write').mockImplementation(async (document) => {
+    writes.push(document.id)
+    return 1
+  })
+
+  const autosave = new Autosave(store, () => {})
+  try {
+    autosave.open(first, null)
+    autosave.open(next, null)
+    await vi.advanceTimersByTimeAsync(500)
+    releaseRead()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(writes).toEqual([first.id, next.id])
+  } finally {
+    autosave.close()
+    vi.useRealTimers()
+  }
+})
+
+it('reports a lock service failure without writing the document', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('navigator', { locks: { request: () => Promise.reject(new Error('Lock service unavailable')) } })
+  const store = new ProjectStore()
+  const write = vi.spyOn(store, 'write').mockResolvedValue(1)
+  const report = vi.fn()
+  const autosave = new Autosave(store, report)
+  try {
+    autosave.open(createProject(20_000, 30_000), null)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(write).not.toHaveBeenCalled()
+    expect(report).toHaveBeenLastCalledWith('error')
+  } finally {
+    autosave.close()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})

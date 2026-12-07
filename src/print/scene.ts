@@ -1,0 +1,298 @@
+import { dimensionGeometry, visibleAnnotations } from '../domain/annotations'
+import type { ProjectDocument } from '../domain/project'
+import { createObject, visibleObjects } from '../domain/scene'
+import type { SceneObject, ShapeStyle } from '../domain/scene'
+import type { Point } from '../domain/shapes'
+import { formatMeasurement } from '../domain/units'
+import { arcCubicPieces, arcExtrema } from '../geometry/arcs'
+import { boundsOf, rotatePoint, shapeBounds, shapeEdges, shapeMetrics } from '../geometry/primitives'
+import type { Bounds } from '../geometry/primitives'
+import { plantLines } from '../render/plantSymbol'
+import { plantingLegend } from '../render/legend'
+
+export type MeasureText = (text: string, sizeMm: number) => number
+
+export interface PaperLine {
+  kind: 'line'
+  start: Point
+  end: Point
+  width: number
+  color?: string
+}
+
+export interface PaperText {
+  kind: 'text'
+  position: Point
+  text: string
+  size: number
+  angle?: number
+  color?: string
+}
+
+export interface PaperNode {
+  point: Point
+  controls?: [Point, Point]
+}
+
+export interface PaperPath {
+  kind: 'path'
+  nodes: PaperNode[]
+  closed: boolean
+  bounds: Bounds
+  style: ShapeStyle
+  width?: number
+}
+
+export type PaperMark = PaperLine | PaperText | PaperPath
+export const ink = '#24342d'
+export const dimensionInk = '#425c65'
+
+export function paperLine(start: Point, end: Point, width = .25, color = ink): PaperLine {
+  return { kind: 'line', start, end, width, color }
+}
+
+export function paperText(text: string, position: Point, size = 3.2, options?: { angle?: number; color?: string }): PaperText {
+  return { kind: 'text', text, position, size, ...options }
+}
+
+function paperStyle(style: ShapeStyle, monochrome: boolean) {
+  return monochrome ? {
+    ...style,
+    fill: style.pattern === 'solid' ? '#e5e5e5' : '#f6f6f6',
+    stroke: '#1e1e1e',
+  } : style
+}
+
+export function paperPath(object: SceneObject, locate: (world: Point) => Point, denominator: number, monochrome = false): PaperPath {
+  const shape = shapeBounds(object)
+  const bounds = boundsOf([locate(shape.min), locate(shape.max)])
+  let nodes: PaperNode[]
+  if (object.kind === 'circle') {
+    const arc = { center: object.center, radius: object.radiusMm, startAngle: 0, sweep: 2 * Math.PI }
+    nodes = arcCubicPieces(arc).flatMap(({ from, to, first, second }, index) => [
+      ...(index === 0 ? [{ point: locate(from) }] : []),
+      { point: locate(to), controls: [locate(first), locate(second)] as [Point, Point] },
+    ])
+  } else if (object.kind === 'ellipse') {
+    const { center, radiusXMm: rx, radiusYMm: ry, angle } = object
+    const k = 4 / 3 * (Math.SQRT2 - 1)
+    const at = (lx: number, ly: number) =>
+      locate(rotatePoint({ x: center.x + lx, y: center.y + ly }, center, angle))
+    nodes = [
+      { point: at(rx, 0) },
+      { point: at(0, ry), controls: [at(rx, ry * k), at(rx * k, ry)] },
+      { point: at(-rx, 0), controls: [at(-rx * k, ry), at(-rx, ry * k)] },
+      { point: at(0, -ry), controls: [at(-rx, -ry * k), at(-rx * k, -ry)] },
+      { point: at(rx, 0), controls: [at(rx * k, -ry), at(rx, -ry * k)] },
+    ]
+  } else {
+    nodes = shapeEdges(object).flatMap((edge, index): PaperNode[] => {
+      const first = index === 0 ? [{ point: locate(edge.start) }] : []
+      return [...first, ...(edge.arc
+        ? arcCubicPieces(edge.arc).map((piece): PaperNode => ({
+          point: locate(piece.to), controls: [locate(piece.first), locate(piece.second)],
+        }))
+        : [{ point: locate(edge.end) }])]
+    })
+  }
+  return {
+    kind: 'path', nodes, closed: object.kind !== 'line', bounds, style: paperStyle(object.style, monochrome),
+    width: object.pathWidthMm ? object.pathWidthMm / denominator : undefined,
+  }
+}
+
+export function plantMarks(
+  object: SceneObject,
+  center: Point,
+  radius: number,
+  code: string | undefined,
+  measure: MeasureText,
+  monochrome: boolean,
+): PaperMark[] {
+  if (!object.plant) return []
+  const color = monochrome ? '#232323' : object.style.stroke
+  const lines = plantLines(center, radius, object.plant.symbol).map(({ start, end }) => paperLine(start, end, .16, color))
+  if (!code) return lines
+  const size = 2.4
+  return [...lines, paperText(code, { x: center.x - measure(code, size) / 2, y: center.y - Math.max(radius, 1) - .55 }, size)]
+}
+
+export function planMarks(project: ProjectDocument, denominator: number, measure: MeasureText, monochrome: boolean) {
+  const anchor = shapeBounds(project.plot).min
+  const locate = (point: Point) => ({ x: (point.x - anchor.x) / denominator, y: (anchor.y - point.y) / denominator })
+  const objects = visibleObjects(project)
+  const marks: PaperMark[] = []
+  const codes = new Map(plantingLegend(project).flatMap((group) => group.objectIds.map((id) => [id, group.code] as const)))
+  const color = monochrome ? '#242424' : dimensionInk
+
+  if (project.layers.some((layer) => layer.id === 'site' && layer.visible)) {
+    const plotStyle = project.plotStyle
+    if (plotStyle?.fillEnabled && plotStyle.printFill) {
+      const plotObject: SceneObject = {
+        ...createObject(project.plot, 'site'),
+        style: {
+          fill: plotStyle.fill,
+          fillEnabled: plotStyle.fillEnabled,
+          opacity: plotStyle.opacity,
+          pattern: plotStyle.pattern,
+          stroke: plotStyle.stroke,
+          strokeMm: plotStyle.strokeMm,
+          strokeType: plotStyle.strokeType,
+        },
+      }
+      marks.push(paperPath(plotObject, locate, denominator, monochrome))
+    } else {
+      const siteColor = !monochrome && plotStyle ? plotStyle.stroke : ink
+      const siteWidth = plotStyle ? plotStyle.strokeMm : .35
+      if (siteWidth > 0) {
+        for (const edge of shapeEdges(project.plot)) {
+          if (!edge.arc) {
+            marks.push(paperLine(locate(edge.start), locate(edge.end), siteWidth, siteColor))
+            continue
+          }
+          const pieces = arcCubicPieces(edge.arc)
+          const bounds = boundsOf([edge.start, edge.end, ...arcExtrema(edge.arc)].map(locate))
+          marks.push({
+            kind: 'path', closed: false, bounds,
+            nodes: [{ point: locate(edge.start) }, ...pieces.map((piece): PaperNode => ({
+              point: locate(piece.to), controls: [locate(piece.first), locate(piece.second)],
+            }))],
+            style: {
+              fill: '#ffffff', fillEnabled: false, opacity: 0, pattern: 'solid',
+              stroke: siteColor, strokeMm: siteWidth, strokeType: plotStyle?.strokeType ?? 'solid',
+            },
+          })
+        }
+      }
+    }
+  }
+
+  for (const object of objects) {
+    marks.push(paperPath(object, locate, denominator, monochrome))
+    if (object.kind === 'circle' && object.plant) {
+      marks.push(...plantMarks(object, locate(object.center), object.radiusMm / denominator, codes.get(object.id), measure, monochrome))
+    }
+  }
+
+  for (const object of objects) {
+    if (object.showLabel || object.showArea) {
+      const lines = [
+        ...(object.showLabel && object.name.trim() ? [object.name.trim()] : []),
+        ...(object.showArea && object.kind !== 'line' ? [`${formatMeasurement(shapeMetrics(object).areaM2)} м²`] : []),
+      ]
+      if (lines.length) {
+        const box = shapeBounds(object)
+        const center = locate({ x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2 })
+        const size = 2.8
+        const totalHeight = lines.length * size * 1.2
+        lines.forEach((lineText, index) => {
+          const width = measure(lineText, size)
+          const yPos = center.y - totalHeight / 2 + (index + 0.85) * size * 1.2
+          marks.push(paperText(lineText, { x: center.x - width / 2, y: yPos }, size, { color: monochrome ? '#1e1e1e' : ink }))
+        })
+      }
+    }
+  }
+
+  if (project.layers.some((layer) => layer.id === 'notes' && layer.visible)) {
+    for (const note of visibleAnnotations(project)) {
+      if (note.kind === 'dimension') {
+        const { lines, start, end, textAt, text, broken } = dimensionGeometry(note)
+        const style = broken ? '#a3362b' : color
+        marks.push(...lines.map((line) => paperLine(locate(line.start), locate(line.end), .19, style)))
+        for (const point of [start, end]) {
+          const tick = locate(point)
+          marks.push(paperLine({ x: tick.x - .8, y: tick.y + .8 }, { x: tick.x + .8, y: tick.y - .8 }, .22, style))
+        }
+        const label = locate(textAt)
+        const size = 2.9
+        marks.push(paperText(text, { x: label.x - measure(text, size) / 2, y: label.y - 1.65 }, size, { color: style }))
+        continue
+      }
+      const position = locate(note.position)
+      if (note.leader) {
+        const tip = locate(note.leader)
+        const labelWidth = measure(note.text.split('\n')[0], note.sizeMm)
+        const toRight = rotatePoint({ x: position.x + labelWidth + 1, y: position.y - 1 }, position, -note.angle)
+        const toLeft = rotatePoint({ x: position.x - 1, y: position.y - 1 }, position, -note.angle)
+        const shorter = (point: Point) => Math.hypot(tip.x - point.x, tip.y - point.y)
+        marks.push(paperLine(tip, shorter(toRight) < shorter(toLeft) ? toRight : toLeft, .19, color))
+        marks.push(paperLine({ x: tip.x - .45, y: tip.y }, { x: tip.x + .45, y: tip.y }, .38, color))
+      }
+      note.text.split('\n').forEach((text, index) => {
+        const positionOnLine = { x: position.x, y: position.y + index * note.sizeMm * 1.25 }
+        marks.push(paperText(text, rotatePoint(positionOnLine, position, -note.angle), note.sizeMm, { angle: note.angle }))
+      })
+    }
+  }
+  return marks
+}
+
+export function markBounds(mark: PaperMark, measure: MeasureText): Bounds {
+  if (mark.kind === 'text') {
+    const { position, size, angle } = mark
+    const width = measure(mark.text, size)
+    return boundsOf([
+      position, { x: position.x + width, y: position.y },
+      { x: position.x, y: position.y - size },
+      { x: position.x + width, y: position.y - size },
+      { x: position.x + width, y: position.y + .24 * size },
+    ].map((point) => angle ? rotatePoint(point, position, -angle) : point))
+  }
+  const { min, max } = mark.kind === 'path' ? mark.bounds : boundsOf([mark.start, mark.end])
+  const pad = (mark.kind === 'path' ? (mark.width ?? 0) + mark.style.strokeMm : mark.width) / 2
+  return { min: { x: min.x - pad, y: min.y - pad }, max: { x: max.x + pad, y: max.y + pad } }
+}
+
+export function offsetMark(mark: PaperMark, x: number, y: number): PaperMark {
+  const shift = (point: Point) => ({ x: point.x + x, y: point.y + y })
+  if (mark.kind === 'line') return { ...mark, start: shift(mark.start), end: shift(mark.end) }
+  if (mark.kind === 'text') return { ...mark, position: shift(mark.position) }
+  return {
+    ...mark, bounds: { min: shift(mark.bounds.min), max: shift(mark.bounds.max) },
+    nodes: mark.nodes.map(({ point, controls }) => ({
+      point: shift(point), controls: controls && [shift(controls[0]), shift(controls[1])],
+    })),
+  }
+}
+
+export function pathData(mark: PaperPath) {
+  return mark.nodes.map(({ point, controls }, index) => {
+    if (controls) return `C ${controls[0].x} ${controls[0].y} ${controls[1].x} ${controls[1].y} ${point.x} ${point.y}`
+    return `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`
+  }).join(' ') + (mark.closed ? ' Z' : '')
+}
+
+export const printDash = { solid: [], dashed: [1.35, 1], dotted: [.25, .75] }
+
+export function hatches(path: PaperPath): PaperLine[] {
+  if (!path.closed || path.style.fillEnabled === false || path.style.pattern === 'solid' || path.style.opacity <= 0) return []
+  const marks: PaperLine[] = []
+  const { min, max } = path.bounds
+  const { pattern, stroke } = path.style
+  const height = max.y - min.y
+  const step = Math.max(3, (max.x - min.x) / 100, height / 100)
+  function mark(x1: number, y1: number, x2: number, y2: number, width = .14) {
+    marks.push(paperLine({ x: x1, y: y1 }, { x: x2, y: y2 }, width, stroke))
+  }
+  if (pattern === 'diagonal' || pattern === 'cross') {
+    for (let x = min.x - height; x <= max.x + height; x += step * Math.SQRT2) {
+      mark(x, max.y, x + height, min.y)
+      if (pattern === 'cross') mark(x, min.y, x + height, max.y)
+    }
+  } else if (pattern === 'dots') {
+    for (let x = min.x + 1; x <= max.x; x += step) {
+      for (let y = min.y + 1; y <= max.y; y += step) mark(x, y, x + .24, y, .35)
+    }
+  } else {
+    for (let y = min.y; y <= max.y; y += step) mark(min.x, y, max.x, y)
+    if (pattern === 'grid') {
+      for (let x = min.x; x <= max.x; x += step) mark(x, min.y, x, max.y)
+    } else {
+      for (let y = min.y, row = 0; y <= max.y; y += step, row += 1) {
+        for (let x = min.x + (row % 2) * step; x <= max.x; x += step * 2) mark(x, y, x, Math.min(y + step, max.y))
+      }
+    }
+  }
+  return marks
+}

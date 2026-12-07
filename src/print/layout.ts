@@ -1,0 +1,227 @@
+import type { Orientation, PrintSettings } from '../domain/printSettings'
+import type { ProjectDocument } from '../domain/project'
+import { formatMetres } from '../domain/units'
+import { boundsOf, rotatePoint } from '../geometry/primitives'
+import { plantingLegend } from '../render/legend'
+import { markBounds, offsetMark, paperLine, paperPath, paperText, planMarks, plantMarks } from './scene'
+import type { MeasureText, PaperMark } from './scene'
+
+export const denominators = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000] as const
+const paperSizes = { A4: [210, 297], A3: [297, 420] } as const
+const TITLE_SIZE_MM = 5
+const TITLE_LEADING_MM = 7
+const FOOTER_HEIGHT_MM = 28
+const CONTROL_LENGTH_MM = 100
+
+interface PaperBounds {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+export interface PrintSheet {
+  width: number
+  height: number
+  orientation: Orientation
+  denominator: number
+  fits: boolean
+  error?: string
+  suggestedDenominator?: number
+  marginMm: number
+  planArea: PaperBounds
+  plan: PaperMark[]
+  sheetMarks: PaperMark[]
+}
+
+function wrapText(title: string, maxWidth: number, measure: MeasureText, size: number): string[] {
+  if (maxWidth <= 0) return []
+  const lines: string[] = []
+  let current = ''
+  for (const word of title.trim().split(/\s+/u)) {
+    const next = current ? `${current} ${word}` : word
+    if (measure(next, size) <= maxWidth) {
+      current = next
+      continue
+    }
+    if (current) lines.push(current)
+    current = ''
+    for (const character of word) {
+      if (current && measure(current + character, size) > maxWidth) {
+        lines.push(current)
+        current = ''
+      }
+      current += character
+    }
+  }
+  if (current) lines.push(current)
+  return lines
+}
+
+function compose(
+  project: ProjectDocument,
+  settings: PrintSettings,
+  orientation: Orientation,
+  denominator: number,
+  measure: MeasureText,
+): PrintSheet {
+  const size = paperSizes[settings.format]
+  const [width, height] = orientation === 'portrait' ? size : [size[1], size[0]]
+  const margin = settings.marginMm
+  const insideWidth = width - 2 * margin
+  const title = wrapText(project.title || 'План участка', insideWidth - (settings.north ? 25 : 0), measure, TITLE_SIZE_MM)
+  const planTop = margin + Math.max(title.length * TITLE_LEADING_MM + 9, settings.north ? 20 : 0)
+  const footerTop = height - margin - FOOTER_HEIGHT_MM
+  const groups = settings.legend ? plantingLegend(project) : []
+  const legendSize = 3.2
+  const legend = groups.map((group) => ({
+    ...group, lines: wrapText(`${group.code ? `${group.code}  ` : ''}${group.species}  ·  ${group.count} шт.`,
+      insideWidth - 7, measure, legendSize),
+  }))
+  const legendHeight = legend.length ? legend.reduce((total, entry) => total + Math.max(5, entry.lines.length * 4.2), 8) : 0
+  const legendTop = footerTop - legendHeight
+  const planArea = { left: margin, top: planTop, width: insideWidth, height: legendTop - 4 - planTop }
+
+  const original = planMarks(project, denominator, measure, settings.monochrome)
+  const footprint = boundsOf(original.length ? original.flatMap((mark) => {
+    const { min, max } = markBounds(mark, measure)
+    return [min, max]
+  }) : [{ x: 0, y: 0 }])
+  const planWidth = footprint.max.x - footprint.min.x
+  const planHeight = footprint.max.y - footprint.min.y
+
+  const invalidPaper = !Number.isFinite(margin) || margin < 0
+    || planArea.width < CONTROL_LENGTH_MM || planArea.height <= 0
+  const error = invalidPaper
+    ? legend.length ? 'Легенда и заголовок не помещаются. Отключите легенду или выберите больший лист.'
+      : 'Уменьшите поля или выберите лист, на котором помещаются заголовок и шкала.'
+    : planWidth > planArea.width || planHeight > planArea.height
+      ? 'План выходит за границы печатной области.'
+      : undefined
+
+  const plan: PaperMark[] = []
+  const sheetMarks: PaperMark[] = []
+  const line = (x1: number, y1: number, x2: number, y2: number, widthMm: number) => {
+    sheetMarks.push(paperLine({ x: x1, y: y1 }, { x: x2, y: y2 }, widthMm))
+  }
+  if (!invalidPaper) {
+    title.forEach((text, index) => {
+      sheetMarks.push(paperText(text, { x: margin, y: margin + TITLE_SIZE_MM + index * TITLE_LEADING_MM }, TITLE_SIZE_MM))
+    })
+    sheetMarks.push(paperText(`Масштаб 1:${denominator}`, { x: margin, y: planTop - 5 }, 3.5))
+    const dx = planArea.left + (planArea.width - planWidth) / 2 - footprint.min.x
+    const dy = planArea.top + (planArea.height - planHeight) / 2 - footprint.min.y
+    if (settings.grid) {
+      const area = { left: planArea.left, right: planArea.left + planArea.width, top: planArea.top, bottom: planArea.top + planArea.height }
+      const step = 10
+      const firstX = area.left + ((dx - area.left) % step + step) % step
+      const firstY = area.top + ((dy - area.top) % step + step) % step
+      for (let x = firstX; x <= area.right; x += step) sheetMarks.push(
+        paperLine({ x, y: area.top }, { x, y: area.bottom }, .12, '#d6dcd7'))
+      for (let y = firstY; y <= area.bottom; y += step) sheetMarks.push(
+        paperLine({ x: area.left, y }, { x: area.right, y }, .12, '#d6dcd7'))
+    }
+    plan.push(...original.map((mark) => offsetMark(mark, dx, dy)))
+
+    if (legend.length) {
+      let y = legendTop + 1
+      sheetMarks.push(paperText('Условные обозначения', { x: margin, y }, 3.5))
+      y += 5
+      for (const entry of legend) {
+        const center = { x: margin + 2, y: y - 1.05 }
+        if (entry.exemplar.kind === 'circle') {
+          const symbol = { ...entry.exemplar, center: { x: 0, y: 0 }, radiusMm: 1.4 }
+          sheetMarks.push(paperPath(symbol, (point) => ({ x: center.x + point.x, y: center.y + point.y }), 1, settings.monochrome))
+          sheetMarks.push(...plantMarks(symbol, center, 1.4, undefined, measure, settings.monochrome))
+        }
+        entry.lines.forEach((text, index) => {
+          sheetMarks.push(paperText(text, { x: margin + 6, y: y + index * 4.2 }, legendSize))
+        })
+        y += Math.max(5, entry.lines.length * 4.2)
+      }
+    }
+
+    if (settings.north) {
+      const center = { x: width - margin - 10, y: margin + 8 }
+      const turn = (x: number, y: number) => rotatePoint({ x: center.x + x, y: center.y + y }, center, settings.northAngle)
+      const tip = turn(0, -6)
+      const bottom = turn(0, 6)
+      sheetMarks.push(
+        paperLine(tip, bottom, .3), paperLine(tip, turn(-2, -1), .3), paperLine(tip, turn(2, -1), .3),
+        paperText('С', { x: tip.x - 1.1, y: tip.y - 1.3 }, 3.2),
+      )
+    }
+
+    const groundMm = 40 * denominator
+    const base = 10 ** Math.floor(Math.log10(groundMm))
+    const scaleLengthMm = ([5, 2, 1].find((factor) => factor * base <= groundMm) ?? 1) * base
+    const scalePaperMm = scaleLengthMm / denominator
+    const scaleY = footerTop + 6
+    line(margin, scaleY, margin + scalePaperMm, scaleY, .25)
+    line(margin, scaleY - 1, margin, scaleY + 1, .25)
+    line(margin + scalePaperMm, scaleY - 1, margin + scalePaperMm, scaleY + 1, .25)
+    sheetMarks.push(
+      paperText('0', { x: margin, y: scaleY - 2 }, 3),
+      paperText(formatMetres(scaleLengthMm), { x: margin + scalePaperMm, y: scaleY - 2 }, 3),
+    )
+
+    const controlY = footerTop + 16
+    line(margin, controlY, margin + CONTROL_LENGTH_MM, controlY, .25)
+    line(margin, controlY - 1, margin, controlY + 1, .25)
+    line(margin + CONTROL_LENGTH_MM, controlY - 1, margin + CONTROL_LENGTH_MM, controlY + 1, .25)
+    sheetMarks.push(paperText('Контрольный отрезок 100 мм', { x: margin, y: controlY + 6 }, 3))
+  }
+  return { width, height, orientation, denominator, fits: !error, error, marginMm: margin, planArea, plan, sheetMarks }
+}
+
+export function buildSheet(
+  project: ProjectDocument,
+  settings: PrintSettings,
+  measure: MeasureText,
+): PrintSheet {
+  const widths = new Map<string, number>()
+  const memoMeasure: MeasureText = (text, size) => {
+    const key = `${size}\u0000${text}`
+    const width = widths.get(key) ?? measure(text, size)
+    widths.set(key, width)
+    return width
+  }
+  const preferred = settings.preferredOrientation
+  const orientations: Orientation[] = settings.orientation === 'auto'
+    ? [preferred, preferred === 'portrait' ? 'landscape' : 'portrait']
+    : [settings.orientation]
+
+  function candidates(denominator: number) {
+    return orientations.map((orientation) => compose(project, settings, orientation, denominator, memoMeasure))
+  }
+
+  const manualDenominator = settings.denominator
+  if (manualDenominator !== null) {
+    if (!Number.isSafeInteger(manualDenominator) || manualDenominator <= 0) {
+      return {
+        ...candidates(100)[0], fits: false, error: 'Введите положительный целый знаменатель масштаба.',
+      }
+    }
+    const manual = candidates(manualDenominator)
+    const fitting = manual.find((sheet) => sheet.fits)
+    if (fitting) return fitting
+    const suggestion = denominators.find((denominator) =>
+      denominator > manualDenominator && candidates(denominator).some((sheet) => sheet.fits),
+    )
+    const preview = manual[0]
+    if (!suggestion && preview.planArea.width >= CONTROL_LENGTH_MM && preview.planArea.height > 0) {
+      return {
+        ...preview,
+        error: `${preview.error} Увеличьте знаменатель масштаба или смените формат либо ориентацию.`,
+      }
+    }
+    return { ...preview, suggestedDenominator: suggestion }
+  }
+
+  for (const denominator of denominators) {
+    const fitting = candidates(denominator).find((sheet) => sheet.fits)
+    if (fitting) return fitting
+  }
+  const largest = candidates(denominators[denominators.length - 1])[0]
+  return { ...largest, error: `${largest.error} Выберите больший лист или задайте масштаб вручную.` }
+}

@@ -1,0 +1,160 @@
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { describe, expect, it } from 'vitest'
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { createProject } from '../src/domain/project'
+import { createObject } from '../src/domain/scene'
+import { buildSheet } from '../src/print/layout'
+import { defaultPrintSettings } from '../src/domain/printSettings'
+import { catalog, placeSample } from '../src/catalog/catalog'
+import { loadPrintFont, writePdf } from '../src/print/pdf'
+
+const require = createRequire(import.meta.url)
+const fontPath = require.resolve('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf')
+const fontBytes = await readFile(fontPath)
+const font = await loadPrintFont(fontBytes)
+
+describe('sheet layout', () => {
+  const project = createProject(20_000, 30_000)
+
+  it('uses the smallest scale denominator that fits and flags clipping at 1:100', () => {
+    const auto = buildSheet(project, defaultPrintSettings, font.measure)
+    expect(auto.denominator).toBe(200)
+    expect(auto.fits).toBe(true)
+
+    const manual = buildSheet(project, {
+      ...defaultPrintSettings, denominator: 100,
+    }, font.measure)
+    expect(manual.denominator).toBe(100)
+    expect(manual.fits).toBe(false)
+    expect(manual.suggestedDenominator).toBe(200)
+  })
+
+  it('keeps preferred orientation on ties and chooses a better one when it fits a closer scale', () => {
+    const wide = createProject(22_000, 12_000)
+    const sheet = buildSheet(wide, defaultPrintSettings, font.measure)
+    expect(sheet.orientation).toBe('landscape')
+    expect(sheet.denominator).toBe(100)
+
+    const small = buildSheet(createProject(1000, 1000), defaultPrintSettings, font.measure)
+    expect(small.orientation).toBe('portrait')
+  })
+
+  it('reserves more space for a wrapping title and handles no scale fitting', () => {
+    const short = buildSheet(project, defaultPrintSettings, font.measure)
+    const long = buildSheet({
+      ...project, title: 'Посадочный план садового участка '.repeat(8).trim(),
+    }, defaultPrintSettings, font.measure)
+    expect(long.planArea.top).toBeGreaterThan(short.planArea.top)
+
+    const large = buildSheet(createProject(10_000_000, 10_000_000), defaultPrintSettings, font.measure)
+    expect(large.fits).toBe(false)
+    expect(large.suggestedDenominator).toBeUndefined()
+  })
+
+  it('includes the footprint of a long Cyrillic label and rejects an oversized legend', () => {
+    const labelled = buildSheet({
+      ...project,
+      annotations: [{
+        id: 'outside', kind: 'text', position: { x: 25_000, y: 25_000 },
+        text: 'Существующее плодовое дерево возле восточной границы участка',
+        sizeMm: 3.2, angle: 0,
+      }],
+    }, defaultPrintSettings, font.measure)
+    expect(labelled.fits).toBe(true)
+    expect(labelled.denominator).toBeGreaterThan(200)
+    const tree = catalog.find(({ family }) => family === 'tree')!
+    const shapes = Array.from({ length: 60 }, (_, index) => ({
+      ...placeSample(tree, { x: 1000, y: 1000 }),
+      plant: { species: `Плодовое дерево ${index}`, symbol: 'canopy' as const },
+    }))
+    const overflow = buildSheet({ ...project, shapes }, defaultPrintSettings, font.measure)
+    expect(overflow.fits).toBe(false)
+    expect(overflow.error).toContain('Легенда')
+  })
+})
+
+describe('recorded PDF geometry', () => {
+  it.each([
+    { format: 'A4', orientation: 'portrait', width: 210, height: 297 },
+    { format: 'A3', orientation: 'landscape', width: 420, height: 297 },
+  ] as const)('measures a physical $format $orientation sheet and 100 mm test edges', async ({
+    format, orientation, width, height,
+  }) => {
+    const project = { ...createProject(10_000, 10_000), title: 'Контрольный участок' }
+    const sheet = buildSheet(project, {
+      ...defaultPrintSettings, format, orientation, denominator: 100,
+    }, font.measure)
+    const bytes = await writePdf(sheet, fontBytes)
+    const task = getDocument({ data: bytes, useSystemFonts: false })
+    try {
+      const pdf = await task.promise
+      expect(pdf.numPages).toBe(1)
+      const page = await pdf.getPage(1)
+      const [, , widthPt, heightPt] = page.view
+      expect(widthPt * 25.4 / 72).toBeCloseTo(width, 2)
+      expect(heightPt * 25.4 / 72).toBeCloseTo(height, 2)
+
+      const operators = await page.getOperatorList()
+      const edges: Array<{ dx: number; dy: number }> = []
+      operators.fnArray.forEach((op, index) => {
+        if (op !== OPS.constructPath) return
+        const [commands, coords] = operators.argsArray[index] as [number[], number[]]
+        let previous: number[] | undefined
+        let offset = 0
+        for (const command of commands) {
+          if (command !== OPS.moveTo && command !== OPS.lineTo) break
+          const point = coords.slice(offset, offset + 2)
+          if (command === OPS.lineTo && previous) {
+            edges.push({
+              dx: Math.abs(point[0] - previous[0]) * 25.4 / 72,
+              dy: Math.abs(point[1] - previous[1]) * 25.4 / 72,
+            })
+          }
+          previous = point
+          offset += 2
+        }
+      })
+      expect(edges.filter(({ dx, dy }) => Math.abs(dx - 100) < 0.1 && dy < 0.1)).toHaveLength(3)
+      expect(edges.filter(({ dx, dy }) => Math.abs(dy - 100) < 0.1 && dx < 0.1)).toHaveLength(2)
+      const text = await page.getTextContent()
+      expect(text.items.some((item) => 'str' in item && item.str.includes(project.title))).toBe(true)
+    } finally {
+      await task.destroy()
+    }
+  })
+
+  it('exports curved open lines (bendMm) as cubic bezier curves into vector PDF', async () => {
+    const project = createProject(20_000, 30_000)
+    const arcLine = {
+      ...createObject({
+        id: 'arc-path',
+        kind: 'line' as const,
+        vertices: [
+          { id: 'a1', x: 2000, y: 5000, bendMm: 1200 },
+          { id: 'a2', x: 10_000, y: 5000 },
+        ],
+      }, 'surfaces'),
+      pathWidthMm: 1000,
+    }
+    const sheet = buildSheet({ ...project, shapes: [arcLine] }, {
+      ...defaultPrintSettings, denominator: 200,
+    }, font.measure)
+    const bytes = await writePdf(sheet, fontBytes)
+    const task = getDocument({ data: bytes, useSystemFonts: false })
+    try {
+      const pdf = await task.promise
+      const page = await pdf.getPage(1)
+      const operators = await page.getOperatorList()
+      let curves = 0
+      operators.fnArray.forEach((op, index) => {
+        if (op !== OPS.constructPath) return
+        const [commands] = operators.argsArray[index] as [number[], number[]]
+        curves += commands.filter((cmd) => cmd === OPS.curveTo).length
+      })
+      expect(curves).toBeGreaterThan(0)
+    } finally {
+      await task.destroy()
+    }
+  })
+})

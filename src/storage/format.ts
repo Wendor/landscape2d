@@ -1,0 +1,308 @@
+import { validatePlotSize } from '../domain/project'
+import type { PlotStyle, ProjectDocument } from '../domain/project'
+import type { Annotation, DimensionAnchor } from '../domain/annotations'
+import { refreshAnchors } from '../domain/annotations'
+import { defaultPrintSettings } from '../domain/printSettings'
+import type { PrintSettings } from '../domain/printSettings'
+import { createObject, defaultLayers, families, layerNames, patterns, plantSymbols, strokeTypes } from '../domain/scene'
+import type { Layer, LayerId, ObjectGroup, SceneObject, ShapeStyle } from '../domain/scene'
+import type { Point, Shape, Vertex } from '../domain/shapes'
+import { arcFromBend } from '../geometry/arcs'
+import { contourIssue, distance, geometryToleranceMm, shapeBounds } from '../geometry/primitives'
+import type { Result } from '../domain/units'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isOrientation(value: unknown): value is 'portrait' | 'landscape' {
+  return value === 'portrait' || value === 'landscape'
+}
+
+function readPrintSettings(value: unknown): PrintSettings | undefined {
+  if (!isRecord(value)) return
+  const { format, orientation, preferredOrientation, marginMm, denominator } = value
+  if (format !== 'A4' && format !== 'A3') return
+  if (orientation !== 'auto' && !isOrientation(orientation)) return
+  if (!isOrientation(preferredOrientation) || !isFiniteNumber(marginMm) || marginMm < 0) return
+  if (denominator !== null && (
+    !isFiniteNumber(denominator) || !Number.isSafeInteger(denominator) || denominator <= 0
+  )) return
+  const { legend = defaultPrintSettings.legend, grid = false, north = false, northAngle = 0, monochrome = false } = value
+  if (typeof legend !== 'boolean' || typeof grid !== 'boolean' || typeof north !== 'boolean'
+    || !isFiniteNumber(northAngle) || typeof monochrome !== 'boolean') return
+  return { format, orientation, preferredOrientation, marginMm, denominator, legend, grid, north, northAngle, monochrome }
+}
+
+function readPoint(value: unknown): Point | undefined {
+  if (!isRecord(value) || !isFiniteNumber(value.x) || !isFiniteNumber(value.y)) return
+  return { x: value.x, y: value.y }
+}
+
+function readShape(value: unknown, ids: Set<string>, legacy: boolean): Shape | undefined {
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id.trim() || ids.has(value.id)) return
+  const { id, kind } = value
+  ids.add(id)
+  if (kind === 'rectangle') {
+    const origin = readPoint(value.origin)
+    const { widthMm, lengthMm } = value
+    const angle = legacy ? 0 : value.angle
+    if (!origin || !isFiniteNumber(widthMm) || !isFiniteNumber(lengthMm) || !isFiniteNumber(angle)
+      || !validatePlotSize(widthMm, lengthMm).ok) return
+    const shape = { id, kind, origin, widthMm, lengthMm, angle } as const
+    const { min, max } = shapeBounds(shape)
+    if (![min.x, min.y, max.x, max.y].every(Number.isFinite) || min.x === max.x || min.y === max.y) return
+    return shape
+  }
+  if (legacy) return
+  if (kind === 'circle') {
+    const center = readPoint(value.center)
+    const { radiusMm } = value
+    if (!center || !isFiniteNumber(radiusMm) || radiusMm <= 0
+      || ![center.x + radiusMm, center.y + radiusMm, center.x - radiusMm, center.y - radiusMm, radiusMm ** 2]
+        .every(Number.isFinite)) return
+    return { id, kind, center, radiusMm }
+  }
+  if (kind === 'ellipse') {
+    const center = readPoint(value.center)
+    const { radiusXMm, radiusYMm, angle = 0 } = value
+    if (!center || !isFiniteNumber(radiusXMm) || !isFiniteNumber(radiusYMm) || !isFiniteNumber(angle)
+      || radiusXMm <= 0 || radiusYMm <= 0
+      || ![center.x + radiusXMm, center.x - radiusXMm, center.y + radiusYMm, center.y - radiusYMm, radiusXMm * radiusYMm]
+        .every(Number.isFinite)) return
+    return { id, kind, center, radiusXMm, radiusYMm, angle }
+  }
+  if ((kind !== 'polygon' && kind !== 'line') || !Array.isArray(value.vertices)) return
+  const vertices: Vertex[] = []
+  for (const vertex of value.vertices) {
+    const point = readPoint(vertex)
+    if (!point || !isRecord(vertex) || typeof vertex.id !== 'string' || !vertex.id.trim()
+      || ids.has(vertex.id)) return
+    const { bendMm, roundMm } = vertex
+    if (bendMm !== undefined && !isFiniteNumber(bendMm)) return
+    if (roundMm !== undefined && (kind === 'line' || !isFiniteNumber(roundMm) || roundMm < 0)) return
+    ids.add(vertex.id)
+    vertices.push({
+      ...point, id: vertex.id, ...(bendMm === undefined ? {} : { bendMm }), ...(roundMm === undefined ? {} : { roundMm }),
+    })
+  }
+  if (kind === 'polygon' ? contourIssue({ id, kind, vertices }) : vertices.length < 2 || vertices.some((vertex, index) => {
+    if (index === 0) return false
+    const prev = vertices[index - 1]
+    const length = distance(vertex, prev)
+    if (!Number.isFinite(length) || length <= geometryToleranceMm) return true
+    if (prev.bendMm) {
+      const arc = arcFromBend(prev, vertex, prev.bendMm)
+      if (!arc || !Number.isFinite(arc.radius ** 2)) return true
+    }
+    return false
+  })) return
+  return { id, kind, vertices }
+}
+
+function readAnchor(value: unknown): DimensionAnchor | undefined {
+  if (!isRecord(value)) return
+  const point = readPoint(value.point)
+  const { vertexId, lost } = value
+  if (!point || (vertexId !== undefined && (typeof vertexId !== 'string' || !vertexId.trim()))
+    || (lost !== undefined && typeof lost !== 'boolean')) return
+  return { point, ...(vertexId === undefined ? {} : { vertexId }), ...(lost ? { lost } : {}) }
+}
+
+function readGroups(value: unknown, ids: Set<string>): ObjectGroup[] | undefined {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) return
+  const groups: ObjectGroup[] = []
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== 'string' || !item.id.trim() || ids.has(item.id)
+      || typeof item.name !== 'string' || typeof item.visible !== 'boolean' || typeof item.locked !== 'boolean'
+      || (item.collapsed !== undefined && typeof item.collapsed !== 'boolean')) return
+    ids.add(item.id)
+    groups.push({
+      id: item.id,
+      name: item.name,
+      visible: item.visible,
+      locked: item.locked,
+      ...(item.collapsed ? { collapsed: true } : {}),
+    })
+  }
+  return groups
+}
+
+function readAnnotations(entries: unknown, ids: Set<string>, groupIds: ReadonlySet<string>): Annotation[] | undefined {
+  if (!Array.isArray(entries)) return
+  const annotations: Annotation[] = []
+  for (const item of entries) {
+    if (!isRecord(item) || typeof item.id !== 'string' || !item.id.trim() || ids.has(item.id)) return
+    const { visible, locked, groupId } = item
+    if ((visible !== undefined && typeof visible !== 'boolean')
+      || (locked !== undefined && typeof locked !== 'boolean')
+      || (groupId !== undefined && (typeof groupId !== 'string' || !groupIds.has(groupId)))) return
+    ids.add(item.id)
+    const meta = {
+      ...(visible === false ? { visible: false } : {}),
+      ...(locked ? { locked: true } : {}),
+      ...(groupId ? { groupId } : {}),
+    }
+    if (item.kind === 'dimension') {
+      const first = readAnchor(item.first)
+      const second = readAnchor(item.second)
+      if (!first || !second || !isFiniteNumber(item.offsetMm)) return
+      annotations.push({ id: item.id, kind: item.kind, first, second, offsetMm: item.offsetMm, ...meta })
+    } else if (item.kind === 'text') {
+      const position = readPoint(item.position)
+      const leader = readPoint(item.leader)
+      if (!position || typeof item.text !== 'string' || !isFiniteNumber(item.sizeMm)
+        || item.sizeMm <= 0 || !isFiniteNumber(item.angle) || (item.leader !== undefined && !leader)) return
+      annotations.push({
+        id: item.id, kind: item.kind, text: item.text, position, sizeMm: item.sizeMm, angle: item.angle,
+        ...(leader ? { leader } : {}), ...meta,
+      })
+    } else return
+  }
+  return annotations
+}
+
+function isLayer(value: unknown): value is LayerId {
+  return typeof value === 'string' && Object.hasOwn(layerNames, value)
+}
+
+function readStyle(value: unknown): ShapeStyle | undefined {
+  if (!isRecord(value)) return
+  const { fill, fillEnabled, opacity, pattern, stroke, strokeMm, strokeType } = value
+  const fillPattern = patterns.find((allowed) => allowed === pattern)
+  const borderType = strokeTypes.find((allowed) => allowed === strokeType)
+  if (typeof fill !== 'string' || typeof stroke !== 'string'
+    || (fillEnabled !== undefined && typeof fillEnabled !== 'boolean')
+    || !/^#[0-9a-f]{6}$/iu.test(fill) || !/^#[0-9a-f]{6}$/iu.test(stroke)
+    || !isFiniteNumber(opacity) || opacity < 0 || opacity > 1 || !fillPattern || !borderType
+    || !isFiniteNumber(strokeMm) || strokeMm < 0 || strokeMm > 10) return
+  return {
+    fill, opacity, pattern: fillPattern, stroke, strokeMm, strokeType: borderType,
+    ...(fillEnabled === false ? { fillEnabled: false } : {}),
+  }
+}
+
+function readPlotStyle(value: unknown): PlotStyle | undefined {
+  if (!isRecord(value)) return
+  const base = readStyle(value)
+  if (!base || typeof value.fillEnabled !== 'boolean' || typeof value.printFill !== 'boolean') return
+  return {
+    fillEnabled: value.fillEnabled,
+    fill: base.fill,
+    opacity: base.opacity,
+    pattern: base.pattern,
+    stroke: base.stroke,
+    strokeMm: base.strokeMm,
+    strokeType: base.strokeType,
+    printFill: value.printFill,
+  }
+}
+
+function readLayers(value: unknown): Layer[] | undefined {
+  if (!Array.isArray(value) || value.length !== Object.keys(layerNames).length) return
+  const layers: Layer[] = []
+  const ids = new Set<LayerId>()
+  for (const layer of value) {
+    if (!isRecord(layer) || !isLayer(layer.id) || ids.has(layer.id)
+      || typeof layer.visible !== 'boolean' || typeof layer.locked !== 'boolean') return
+    ids.add(layer.id)
+    layers.push({ id: layer.id, visible: layer.visible, locked: layer.locked })
+  }
+  return layers
+}
+
+export function validateProject(value: unknown): Result<ProjectDocument> {
+  if (!isRecord(value)) return { ok: false, error: 'Файл не содержит проект участка.' }
+  const legacy = value.schemaVersion === 1
+  const unstyled = value.schemaVersion === 2
+  const previous = value.schemaVersion === 3
+  if (!legacy && !unstyled && !previous && value.schemaVersion !== 4) {
+    const version = isFiniteNumber(value.schemaVersion) ? ` ${value.schemaVersion}` : ''
+    return { ok: false, error: `Версия формата${version} не поддерживается.` }
+  }
+
+  const { id, title, units } = value
+  if (typeof id !== 'string' || !id.trim() || typeof title !== 'string' || units !== 'mm') {
+    return { ok: false, error: 'Проверьте название, идентификатор и единицы проекта.' }
+  }
+  const ids = new Set([id])
+  const plot = readShape(value.plot, ids, legacy)
+  if (!plot || (plot.kind !== 'rectangle' && plot.kind !== 'polygon')) {
+    return { ok: false, error: 'Граница участка недопустима. Проверьте геометрию и идентификаторы.' }
+  }
+  const layers = legacy || unstyled ? defaultLayers() : readLayers(value.layers)
+  if (!layers) return { ok: false, error: 'Слои проекта недопустимы.' }
+  const groups = legacy || unstyled || previous ? [] : readGroups(value.groups, ids)
+  if (!groups) return { ok: false, error: 'Группы проекта недопустимы.' }
+  const groupIds = new Set(groups.map((group) => group.id))
+  function readObjects(entries: unknown, fromUnstyledVersion = false, allowGroups = true): SceneObject[] | undefined {
+    if (!Array.isArray(entries)) return
+    const objects: SceneObject[] = []
+    for (const item of entries) {
+      const shape = readShape(item, ids, false)
+      if (!shape || !isRecord(item)) return
+      if (fromUnstyledVersion) {
+        objects.push(createObject(shape))
+        continue
+      }
+      const style = readStyle(item.style)
+      const { name, layerId, pathWidthMm, showLabel, showArea, visible, locked, groupId } = item
+      const family = families.find((known) => known === (item.family ?? 'figure'))
+      if (!style || !isLayer(layerId) || typeof name !== 'string' || !family
+        || (showLabel !== undefined && typeof showLabel !== 'boolean')
+        || (showArea !== undefined && typeof showArea !== 'boolean')
+        || (visible !== undefined && typeof visible !== 'boolean')
+        || (locked !== undefined && typeof locked !== 'boolean')
+        || (groupId !== undefined && (!allowGroups || typeof groupId !== 'string' || !groupIds.has(groupId)))) return
+      const object: SceneObject = {
+        ...shape, name, layerId, style, family,
+        ...(showLabel ? { showLabel: true } : {}),
+        ...(showArea ? { showArea: true } : {}),
+        ...(visible === false ? { visible: false } : {}),
+        ...(locked ? { locked: true } : {}),
+        ...(groupId ? { groupId } : {}),
+      }
+      if (family === 'path') {
+        if (shape.kind !== 'line' || !isFiniteNumber(pathWidthMm) || pathWidthMm <= 0) return
+        object.pathWidthMm = pathWidthMm
+      }
+      if (family === 'tree' || family === 'shrub') {
+        if (shape.kind !== 'circle' || !isRecord(item.plant) || typeof item.plant.species !== 'string') return
+        const plant = item.plant
+        const symbol = plantSymbols.find((known) => known === plant.symbol)
+        if (!symbol) return
+        object.plant = { species: item.plant.species, symbol }
+      }
+      objects.push(object)
+    }
+    return objects
+  }
+  const shapes = legacy ? [] : readObjects(value.shapes, unstyled, true)
+  const samples = value.samples === undefined ? [] : readObjects(value.samples, false, false)
+  if (!shapes || !samples) return { ok: false, error: 'Проверьте геометрию, идентификаторы и оформление фигур.' }
+  const printSettings = readPrintSettings(value.printSettings)
+  if (!printSettings) return { ok: false, error: 'Параметры печати в файле недопустимы.' }
+  const annotations = value.annotations === undefined ? [] : readAnnotations(value.annotations, ids, groupIds)
+  if (!annotations) return { ok: false, error: 'Разметка листа недопустима.' }
+  const plotStyle = value.plotStyle === undefined ? undefined : readPlotStyle(value.plotStyle)
+  if (value.plotStyle !== undefined && !plotStyle) return { ok: false, error: 'Оформление участка недопустимо.' }
+  return { ok: true, value: refreshAnchors({ schemaVersion: 4, id, title, units, printSettings, plot,
+    ...(plotStyle ? { plotStyle } : {}), shapes, layers, groups, samples, annotations }) }
+}
+
+export function readProject(text: string): Result<ProjectDocument> {
+  try {
+    return validateProject(JSON.parse(text))
+  } catch {
+    return { ok: false, error: 'Файл проекта повреждён. Проверьте формат JSON.' }
+  }
+}
+
+export function serializeProject(project: ProjectDocument): string {
+  return `${JSON.stringify(project, null, 2)}\n`
+}
