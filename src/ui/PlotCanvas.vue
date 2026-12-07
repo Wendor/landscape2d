@@ -4,6 +4,7 @@ import { classifyWheelAction, fitCamera, screenToWorld, worldToScreen, zoomAt } 
 import type { Camera, Viewport, WheelGestureState } from '../editor/camera'
 import type { Annotation, DimensionAnchor } from '../domain/annotations'
 import { shiftAnnotation } from '../domain/annotations'
+import type { RasterBackdrop } from '../domain/backdrop'
 import type { PlotStyle } from '../domain/project'
 import AnnotationLayer from './AnnotationLayer.vue'
 import type { SceneObject, ShapeStyle } from '../domain/scene'
@@ -72,6 +73,7 @@ const props = defineProps<{
   showTransformControls: boolean
   panMode: boolean
   plotStyle?: PlotStyle
+  backdrop?: RasterBackdrop
   eyedropper?: boolean
   northAngle?: number
   scaleDenominator?: number
@@ -1699,8 +1701,21 @@ defineExpose({
                 :offset-y="0"
               />
             </defs>
+            <image
+              v-if="backdrop?.visible"
+              class="raster-backdrop"
+              :href="backdrop.dataUrl"
+              :x="backdrop.origin.x * stageCamera.scale"
+              :y="-backdrop.origin.y * stageCamera.scale"
+              :width="backdrop.widthPx * backdrop.mmPerPixel * stageCamera.scale"
+              :height="backdrop.heightPx * backdrop.mmPerPixel * stageCamera.scale"
+              :opacity="backdrop.opacity"
+              :transform="`rotate(${-backdrop.angle} ${backdrop.origin.x * stageCamera.scale} ${-backdrop.origin.y * stageCamera.scale})`"
+              pointer-events="none"
+            />
             <ShapeMark
               v-if="showPlot"
+
               :shape="activePlot"
               :camera="stageCamera"
               :appearance="plotAppearance"
@@ -1717,6 +1732,7 @@ defineExpose({
               :appearance="shape.style"
               :pattern-id="stagePatternId(shape.style)"
               :plant="shape.plant"
+              :symbol="shape.symbol"
               :path-width-mm="shape.pathWidthMm"
               world-pattern
               :selected="selected.includes(shape.id)"
@@ -1970,6 +1986,7 @@ defineExpose({
             :camera="camera"
             :appearance="ghost.style"
             :plant="ghost.plant"
+            :symbol="ghost.symbol"
             :path-width-mm="ghost.pathWidthMm"
             world-pattern
           />

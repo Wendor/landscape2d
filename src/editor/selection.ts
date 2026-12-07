@@ -1,3 +1,4 @@
+import { pointInRing } from '../geometry/primitives'
 import type { ProjectDocument } from '../domain/project'
 import { isObjectEditable, objectBounds } from '../domain/scene'
 import type { SceneObject } from '../domain/scene'
@@ -36,7 +37,8 @@ export function transformObject(shape: SceneObject, transform: (point: Point) =>
   if (shape.kind === 'rectangle') return { ...shape, origin: transform(shape.origin), angle: (shape.angle + rotation) % 360 }
   if (shape.kind === 'ellipse') return { ...shape, center: transform(shape.center), angle: (shape.angle + rotation) % 360 }
   if (shape.kind === 'circle') return { ...shape, center: transform(shape.center) }
-  return { ...shape, vertices: shape.vertices.map((vertex) => ({ ...vertex, ...transform(vertex) })) }
+  return { ...shape, vertices: shape.vertices.map((vertex) => ({ ...vertex, ...transform(vertex) })),
+    ...(shape.kind === 'polygon' && shape.holes ? { holes: shape.holes.map(r => r.map(transform)) } : {}) }
 }
 
 export function selectionBounds(objects: readonly SceneObject[]): Bounds {
@@ -132,6 +134,7 @@ export function pointInShape(point: Point, shape: SceneObject): boolean {
     const tolerance = Math.max(200, (shape.pathWidthMm ?? 0) / 2)
     return shapeEdges(shape).some((edge) => distance(point, projectToEdge(point, edge)) <= tolerance)
   }
+  if (shape.kind === 'polygon' && shape.holes?.some(ring => pointInRing(point, ring))) return false
   const box = shapeBounds(shape)
   if (point.x < box.min.x || point.x > box.max.x || point.y < box.min.y || point.y > box.max.y) return false
   const points: Point[] = []

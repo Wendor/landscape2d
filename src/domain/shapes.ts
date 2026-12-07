@@ -38,12 +38,15 @@ export interface Polygon {
   id: string
   kind: 'polygon'
   vertices: Vertex[]
+  holes?: Point[][]
+  smooth?: boolean
 }
 
 export interface Line {
   id: string
   kind: 'line'
   vertices: Vertex[]
+  smooth?: boolean
 }
 
 export type Plot = Rectangle | Polygon

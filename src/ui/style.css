@@ -593,7 +593,7 @@ button:disabled { cursor: default; opacity: .45; }
 .annotation-layer .broken-annotation line { stroke: var(--danger); stroke-dasharray: 4 2; }
 .annotation-layer .broken-annotation text { fill: var(--danger); }
 .annotation-leader-handle { fill: var(--accent); stroke: #ffffff; stroke-width: 1.2; cursor: move; }
-.label-settings { min-inline-size: 0; display: grid; gap: 6px; margin: 0; padding: 6px; border: 1px solid var(--line); }
+.label-settings { min-inline-size: 0; display: grid; gap: 8px; margin: 0; padding: 0; border: 0; font: inherit; }
 
 .canvas-hud {
   position: absolute;
@@ -1464,3 +1464,38 @@ h1 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 650; }
   }
   .dock-lower { height: auto; }
 }
+
+
+.backdrop-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.backdrop-calibration { width: 100%; max-height: 220px; background: var(--surface); cursor: crosshair; }
+.balance-table-wrap { overflow-x: auto; }
+.balance-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.balance-table th, .balance-table td { padding: 5px 3px; border-bottom: 1px solid var(--line); text-align: right; }
+.balance-table th:first-child { text-align: left; }
+.fixture-symbol { stroke-width: 1; }
+.catalog-rename { grid-column: 1 / -1; display: grid; gap: 4px; }
+.catalog-rename input { min-width: 0; width: 100%; }
+
+.catalog-rename-button { position: absolute; top: 3px; left: 3px; width: 24px; min-height: 24px; padding: 0; }
+.catalog-tile:has(.catalog-rename) .catalog-item { height: auto; }
+
+.object-inspector { gap: 10px; }
+.object-inspector > details { margin-top: 0; }
+.inspector-actions { display: grid; gap: 6px; }
+.inspector-action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.inspector-actions .toolbar-button { min-width: 0; padding: 5px 6px; font-size: 11px; }
+.inspector-actions .drawing-actions { margin-top: 0; gap: 6px; }
+.inspector-section-body { display: grid; gap: 8px; margin-top: 8px; }
+.object-inspector > details > summary,
+.object-inspector > .object-labels-section > summary { font: inherit; font-size: 12px; font-weight: 600; }
+.object-labels-section > .label-settings { margin-top: 8px; }
+.balance-dialog { width: min(880px, calc(100vw - 32px)); }
+.balance-dialog .studio-dialog-body { margin: 0; gap: 18px; }
+.balance-dialog .balance-project-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.balance-summary { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 0; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.balance-summary div { display: grid; gap: 4px; }
+.balance-summary dt { font-size: 12px; color: var(--muted); }
+.balance-summary dd { margin: 0; font-size: 18px; font-weight: 600; }
+.balance-dialog .balance-table { font-size: 12px; margin-top: 8px; }
+.balance-dialog .balance-table th, .balance-dialog .balance-table td { padding: 9px 8px; }
+.balance-dialog .balance-table th:first-child { min-width: 150px; }

@@ -4,7 +4,7 @@ import { resizeObject } from '../catalog/catalog'
 import type { SceneObject, PlantSymbol } from '../domain/scene'
 import { parseLength } from '../domain/units'
 
-const props = defineProps<{ object: SceneObject; live?: boolean }>()
+const props = defineProps<{ object: SceneObject; live?: boolean; embedded?: boolean }>()
 const emit = defineEmits<{ apply: [shape: SceneObject] }>()
 const width = ref('')
 const length = ref('')
@@ -75,11 +75,14 @@ function plantChange(update: { species?: string; symbol?: PlantSymbol }) {
 </script>
 
 <template>
-  <details
+  <component
+    :is="embedded ? 'div' : 'details'"
     v-if="object.kind === 'rectangle' || object.kind === 'ellipse' || object.kind === 'circle' || object.pathWidthMm"
-    open
+    :open="embedded ? undefined : true"
   >
-    <summary>{{ object.plant ? 'Параметры растения' : 'Габариты' }}</summary>
+    <summary v-if="!embedded">
+      {{ object.plant ? 'Параметры растения' : 'Габариты' }}
+    </summary>
     <form
       class="drawing-actions"
       @submit.prevent="submit"
@@ -158,6 +161,11 @@ function plantChange(update: { species?: string; symbol?: PlantSymbol }) {
           <option value="round">Округлый куст</option>
           <option value="conifer">Хвойное</option>
           <option value="hedge">Стриженая крона</option>
+          <option value="cloud">Облачко</option>
+          <option value="radiant">Лучистое дерево</option>
+          <option value="spiky">Колючее хвойное</option>
+          <option value="branched">Ветвистое дерево</option>
+          <option value="topiary">Квадратный топиар</option>
         </select>
       </label>
     </div>
@@ -168,5 +176,5 @@ function plantChange(update: { species?: string; symbol?: PlantSymbol }) {
     >
       {{ error }}
     </p>
-  </details>
+  </component>
 </template>

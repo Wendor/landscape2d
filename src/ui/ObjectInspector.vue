@@ -12,6 +12,8 @@ import { canUnionShapes } from '../geometry/booleanOps'
 import { formatMeasurement, formatMetres } from '../domain/units'
 import CoordinateForm from './CoordinateForm.vue'
 import ObjectSizing from './ObjectSizing.vue'
+import ArrayPanel from './ArrayPanel.vue'
+import { contourIssue } from '../geometry/primitives'
 import ObjectLabelsForm from './ObjectLabelsForm.vue'
 
 const props = defineProps<{ objects: SceneObject[]; layers: Layer[]; eyedropper?: boolean; notesWritable: boolean }>()
@@ -24,6 +26,8 @@ const emit = defineEmits<{
   eyedropper: []
   rectify: []
   union: []
+  boolean: [op: 'difference' | 'intersection']
+  array: [objects: SceneObject[]]
   splitByShape: []
   offset: [distanceMm: number]
   align: [kind: AlignKind]
@@ -31,6 +35,18 @@ const emit = defineEmits<{
   flip: [axis: FlipAxis]
   selectSimilar: []
 }>()
+
+function toggleSmooth() {
+  const object = unique.value
+  if (!object || (object.kind !== 'polygon' && object.kind !== 'line')) return
+  const next = { ...object, smooth: !object.smooth }
+  if (next.kind === 'polygon') {
+    const issue = contourIssue(next)
+    if (issue) { error.value = issue.message; return }
+  }
+  error.value = ''
+  emit('replace', next)
+}
 
 const swatches = [
   { color: '#b8d5a2', label: 'Газон' },
@@ -132,109 +148,87 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
 
 <template>
   <section
-    class="drawing-actions"
+    class="drawing-actions object-inspector"
     aria-label="Свойства выделения"
   >
     <h2 class="panel-heading">
       {{ unique ? 'Свойства объекта' : `Выбрано: ${objects.length}` }}
     </h2>
-    <template v-if="unique">
-      <label class="field">
-        Название
-        <input
-          :value="unique.name"
-          type="text"
-          @change="emit('update', { name: ($event.target as HTMLInputElement).value })"
-        >
-      </label>
-      <p v-if="unique.kind !== 'line'">
-        Площадь объекта {{ formatMeasurement(shapeMetrics(unique).areaM2) }} м²
-      </p>
-      <p v-if="uniqueBounds">
-        Габариты {{ uniqueBounds }}
-      </p>
-      <ObjectLabelsForm
-        :key="unique.id"
-        :object="unique"
-        :writable="notesWritable"
-        @update="emit('update', $event)"
-      />
-      <label class="field">
-        Тип объекта
-        <select
-          :value="unique.family"
-          @change="emit('replace', assignFamily(unique, ($event.target as HTMLSelectElement).value as ObjectFamily))"
-        >
-          <option value="figure">Своя фигура</option>
-          <option
-            v-for="sample in availableFamilies(unique)"
-            :key="sample.family"
-            :value="sample.family"
-          >{{ sample.name }}</option>
-        </select>
-      </label>
-      <ObjectSizing
-        :object="unique"
-        @apply="emit('replace', $event)"
-      />
-      <details>
-        <summary>Положение</summary>
-        <CoordinateForm
-          v-if="reference"
-          :position="reference"
-          editing
-          @submit="place"
-        />
-      </details>
-    </template>
-    <label class="field">
-      Слой объекта
-      <select
-        :value="commonLayer"
-        @change="emit('update', { layerId: ($event.target as HTMLSelectElement).value as LayerId })"
-      >
-        <option
-          v-if="!commonLayer"
-          value=""
-          disabled
-        >Разные</option>
-        <option
-          v-for="layer in layers"
-          :key="layer.id"
-          :value="layer.id"
-        >{{ layerNames[layer.id] }}</option>
-      </select>
-    </label>
-    <details>
-      <summary>Перенос и поворот</summary>
-      <form
-        class="drawing-actions"
-        @submit.prevent="applyTransform"
-      >
-        <div class="coordinate-row">
-          <label class="field">Сдвиг X <input
-            v-model="dx"
-            inputmode="decimal"
-          ></label>
-          <label class="field">Сдвиг Y <input
-            v-model="dy"
-            inputmode="decimal"
-          ></label>
-        </div>
-        <label class="field">Угол поворота, ° <input
-          v-model="angle"
-          inputmode="decimal"
-        ></label>
+    <div
+      class="inspector-actions"
+      role="group"
+      aria-label="Действия с выделением"
+    >
+      <div class="inspector-action-grid">
         <button
-          type="submit"
+          v-if="(objects.length === 1 && !objects[0].plant) || (objects.length === 2 && objects.every(({ kind, plant }) => kind !== 'line' && !plant))"
+          type="button"
           class="toolbar-button"
+          @click="emit('contour')"
         >
-          Применить преобразование
+          Править контур объекта
         </button>
-      </form>
-    </details>
-    <details open>
-      <summary>Компоновка и отражение</summary>
+        <button
+          v-if="objects.some(({ kind }) => kind !== 'circle')"
+          type="button"
+          class="toolbar-button"
+          @click="emit('rectify')"
+        >
+          Выровнять углы (90°/45°)
+        </button>
+        <button
+          v-if="canUnionShapes(objects)"
+          type="button"
+          class="toolbar-button"
+          @click="emit('union')"
+        >
+          Объединить контуры
+        </button>
+        <button
+          v-if="canSplitByShape"
+          type="button"
+          class="toolbar-button"
+          @click="emit('splitByShape')"
+        >
+          Разделить по контуру
+        </button>
+        <button
+          type="button"
+          class="toolbar-button"
+          @click="emit('selectSimilar')"
+        >
+          Выбрать похожие
+        </button>
+        <button
+          type="button"
+          class="toolbar-button"
+          :aria-pressed="eyedropper"
+          title="Взять стиль с другой фигуры на холсте (I)"
+          @click="emit('eyedropper')"
+        >
+          {{ eyedropper ? 'Щёлкните образец на холсте…' : 'Пипетка стиля (I)' }}
+        </button>
+      </div>
+      <div
+        v-if="objects.length === 2 && canUnionShapes(objects)"
+        class="inspector-action-grid"
+      >
+        <button
+          type="button"
+          class="toolbar-button"
+          title="Верхняя фигура вычитается из нижней; резак сохраняется"
+          @click="emit('boolean', 'difference')"
+        >
+          Вычесть верхнюю фигуру
+        </button>
+        <button
+          type="button"
+          class="toolbar-button"
+          @click="emit('boolean', 'intersection')"
+        >
+          Пересечение фигур
+        </button>
+      </div>
       <div class="drawing-actions">
         <div class="inline-actions">
           <button
@@ -334,14 +328,124 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
             Распределить ↕
           </button>
         </div>
-        <button
-          type="button"
-          class="toolbar-button"
-          @click="emit('selectSimilar')"
-        >
-          Выбрать похожие
-        </button>
       </div>
+    </div>
+    <details
+      open
+      class="inspector-section"
+    >
+      <summary>Основное</summary>
+      <div class="inspector-section-body">
+        <template v-if="unique">
+          <label class="field">
+            Название
+            <input
+              :value="unique.name"
+              type="text"
+              @change="emit('update', { name: ($event.target as HTMLInputElement).value })"
+            >
+          </label>
+          <label class="field">
+            Тип объекта
+            <select
+              :value="unique.family"
+              @change="emit('replace', assignFamily(unique, ($event.target as HTMLSelectElement).value as ObjectFamily))"
+            >
+              <option value="figure">Своя фигура</option>
+              <option
+                v-for="sample in availableFamilies(unique)"
+                :key="sample.family"
+                :value="sample.family"
+              >{{ sample.name }}</option>
+            </select>
+          </label>
+        </template>
+        <label class="field">
+          Слой объекта
+          <select
+            :value="commonLayer"
+            @change="emit('update', { layerId: ($event.target as HTMLSelectElement).value as LayerId })"
+          >
+            <option
+              v-if="!commonLayer"
+              value=""
+              disabled
+            >Разные</option>
+            <option
+              v-for="layer in layers"
+              :key="layer.id"
+              :value="layer.id"
+            >{{ layerNames[layer.id] }}</option>
+          </select>
+        </label>
+      </div>
+    </details>
+    <details
+      v-if="unique"
+      open
+      class="inspector-section"
+    >
+      <summary>{{ unique.plant ? 'Параметры растения' : 'Геометрия' }}</summary>
+      <div class="inspector-section-body">
+        <ObjectSizing
+          :object="unique"
+          embedded
+          @apply="emit('replace', $event)"
+        />
+        <p v-if="unique.kind !== 'line'">
+          Площадь объекта {{ formatMeasurement(shapeMetrics(unique).areaM2) }} м²
+        </p>
+        <p v-if="uniqueBounds">
+          Габариты {{ uniqueBounds }}
+        </p>
+        <label
+          v-if="unique && (unique.kind === 'polygon' || unique.kind === 'line')"
+          class="view-option"
+        >
+          <input
+            type="checkbox"
+            :checked="unique.smooth"
+            @change="toggleSmooth"
+          > Плавная кривая (Безье)
+        </label>
+        <details>
+          <summary>Положение</summary>
+          <CoordinateForm
+            v-if="reference"
+            :position="reference"
+            editing
+            @submit="place"
+          />
+        </details>
+      </div>
+    </details>
+    <details>
+      <summary>Перенос и поворот</summary>
+      <form
+        class="drawing-actions"
+        @submit.prevent="applyTransform"
+      >
+        <div class="coordinate-row">
+          <label class="field">Сдвиг X <input
+            v-model="dx"
+            inputmode="decimal"
+          ></label>
+          <label class="field">Сдвиг Y <input
+            v-model="dy"
+            inputmode="decimal"
+          ></label>
+        </div>
+        <label class="field">Угол поворота, ° <input
+          v-model="angle"
+          inputmode="decimal"
+        ></label>
+        <button
+          type="submit"
+          class="toolbar-button"
+        >
+          Применить преобразование
+        </button>
+      </form>
     </details>
     <details open>
       <summary>Оформление</summary>
@@ -468,6 +572,9 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
             <option value="grid">Клетка</option>
             <option value="dots">Точки</option>
             <option value="pavers">Кирпич</option>
+            <option value="boardsH">Доска горизонтально</option>
+            <option value="boardsV">Доска вертикально</option>
+            <option value="diamonds">Ромбы 45°</option>
           </select>
         </label>
         <label class="field">
@@ -483,58 +590,23 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
             <option value="solid">Сплошная</option>
             <option value="dashed">Штриховая</option>
             <option value="dotted">Точечная</option>
+            <option value="scalloped">Волнистая (живая изгородь)</option>
           </select>
         </label>
-        <button
-          type="button"
-          class="toolbar-button"
-          :aria-pressed="eyedropper"
-          title="Взять стиль с другой фигуры на холсте (I)"
-          @click="emit('eyedropper')"
-        >
-          {{ eyedropper ? 'Щёлкните образец на холсте…' : 'Пипетка стиля (I)' }}
-        </button>
       </div>
     </details>
-    <p
-      v-if="error"
-      class="field-error"
-      role="alert"
-    >
-      {{ error }}
-    </p>
-    <button
-      v-if="(objects.length === 1 && !objects[0].plant) || (objects.length === 2 && objects.every(({ kind, plant }) => kind !== 'line' && !plant))"
-      type="button"
-      class="toolbar-button"
-      @click="emit('contour')"
-    >
-      Править контур объекта
-    </button>
-    <button
-      v-if="objects.some(({ kind }) => kind !== 'circle')"
-      type="button"
-      class="toolbar-button"
-      @click="emit('rectify')"
-    >
-      Выровнять углы (90°/45°)
-    </button>
-    <button
-      v-if="canUnionShapes(objects)"
-      type="button"
-      class="toolbar-button"
-      @click="emit('union')"
-    >
-      Объединить контуры
-    </button>
-    <button
-      v-if="canSplitByShape"
-      type="button"
-      class="toolbar-button"
-      @click="emit('splitByShape')"
-    >
-      Разделить по контуру
-    </button>
+
+    <ObjectLabelsForm
+      v-if="unique"
+      :key="unique.id"
+      :object="unique"
+      :writable="notesWritable"
+      @update="emit('update', $event)"
+    />
+    <ArrayPanel
+      :objects="objects"
+      @apply="emit('array', $event)"
+    />
     <details v-if="canOffset">
       <summary>Отступ контура (Offset)</summary>
       <div class="drawing-actions">
@@ -581,5 +653,13 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
         </button>
       </form>
     </details>
+
+    <p
+      v-if="error"
+      class="field-error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
   </section>
 </template>

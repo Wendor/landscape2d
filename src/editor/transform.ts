@@ -154,7 +154,7 @@ export function resizeShapeByHandle(
   })
 
   if (shape.kind === 'polygon') {
-    const nextPolygon = { ...shape, vertices }
+    const nextPolygon = { ...shape, vertices, ...(shape.holes ? { holes: shape.holes.map(r => r.map(p => ({ x: anchorX + (p.x - bounds.min.x) * sx, y: anchorY + (p.y - bounds.min.y) * sy }))) } : {}) }
     if (contourIssue(nextPolygon)) return undefined
     return nextPolygon
   }

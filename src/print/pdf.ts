@@ -1,10 +1,10 @@
 import fontkit from '@pdf-lib/fontkit'
 import {
-  PDFDocument, LineCapStyle, LineJoinStyle, appendBezierCurve, clip, closePath, degrees, endPath,
+  PDFDocument, LineCapStyle, LineJoinStyle, appendBezierCurve, clipEvenOdd, PDFOperator, PDFOperatorNames, closePath, degrees, endPath,
   fill, grayscale, lineTo, moveTo, popGraphicsState, pushGraphicsState, rectangle, rgb, setDashPattern, setFillingColor,
   setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingColor, stroke,
 } from 'pdf-lib'
-import type { PDFName, PDFOperator } from 'pdf-lib'
+import type { PDFName } from 'pdf-lib'
 import type { PrintSheet } from './layout'
 import { hatches, ink, printDash } from './scene'
 import type { PaperLine, PaperMark, PaperPath } from './scene'
@@ -55,6 +55,7 @@ export async function writePdf(sheet: PrintSheet, fontBytes: Uint8Array): Promis
       return index === 0 ? moveTo(pt(point.x), y(point.y)) : lineTo(pt(point.x), y(point.y))
     })
     if (path.closed) commands.push(closePath())
+    for (const nodes of path.holes ?? []) commands.push(...pathCommands({ ...path, nodes, holes: undefined }))
     return commands
   }
 
@@ -94,10 +95,10 @@ export async function writePdf(sheet: PrintSheet, fontBytes: Uint8Array): Promis
     const style = mark.style
     if (mark.closed && style.fillEnabled !== false && style.opacity > 0) {
       page.pushOperators(pushGraphicsState(), opacity(style.opacity), setFillingColor(color(style.fill)),
-        ...commands, fill(), popGraphicsState())
+        ...commands, PDFOperator.of(PDFOperatorNames.FillEvenOdd), popGraphicsState())
       const hatch = hatches(mark)
       if (hatch.length) page.pushOperators(pushGraphicsState(), opacity(.60 * style.opacity), ...commands,
-        clip(), endPath(), ...hatch.flatMap(line), popGraphicsState())
+        clipEvenOdd(), endPath(), ...hatch.flatMap(line), popGraphicsState())
     }
     if (mark.width && style.fillEnabled !== false && style.opacity > 0) page.pushOperators(
       pushGraphicsState(), opacity(style.opacity), setLineWidth(pt(mark.width)), setStrokingColor(color(style.fill)),
@@ -110,13 +111,25 @@ export async function writePdf(sheet: PrintSheet, fontBytes: Uint8Array): Promis
       ...(mark.width ? [walkwayOutlineMask(mark, mark.width, commands)] : []),
       setLineWidth(pt((mark.width ?? 0) + style.strokeMm)), setStrokingColor(color(style.stroke)),
       setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round),
-      setDashPattern(printDash[style.strokeType].map(pt), 0), ...commands, stroke(), popGraphicsState(),
+      setDashPattern(printDash[style.strokeType].map(pt), 0), ...pathCommands(mark.outline ? { ...mark, nodes: mark.outline } : mark), stroke(), popGraphicsState(),
     )
+  }
+
+  const images = new Map<string, Awaited<ReturnType<PDFDocument['embedPng']>>>()
+  for (const mark of [...sheet.sheetMarks, ...sheet.plan]) {
+    if (mark.kind === 'image' && !images.has(mark.dataUrl)) images.set(mark.dataUrl,
+      mark.dataUrl.startsWith('data:image/jpeg') ? await document.embedJpg(mark.dataUrl) : await document.embedPng(mark.dataUrl))
   }
 
   function draw(mark: PaperMark) {
     if (mark.kind === 'line') page.pushOperators(...line(mark))
     else if (mark.kind === 'path') path(mark)
+    else if (mark.kind === 'image') {
+      const a = mark.angle * Math.PI / 180
+      page.drawImage(images.get(mark.dataUrl)!, { x: pt(mark.origin.x + mark.height * Math.sin(a)),
+        y: y(mark.origin.y + mark.height * Math.cos(a)), width: pt(mark.width), height: pt(mark.height),
+        rotate: degrees(mark.angle), opacity: mark.opacity })
+    }
     else page.drawText(mark.text, {
       x: pt(mark.position.x), y: y(mark.position.y), size: pt(mark.size),
       font, color: color(mark.color), rotate: degrees(mark.angle ?? 0),

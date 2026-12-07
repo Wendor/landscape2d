@@ -82,6 +82,9 @@ function updateStrokeMm(event: Event) {
               <option value="grid">Клетка</option>
               <option value="dots">Точки</option>
               <option value="pavers">Кирпич</option>
+              <option value="boardsH">Доска горизонтально</option>
+              <option value="boardsV">Доска вертикально</option>
+              <option value="diamonds">Ромбы 45°</option>
             </select>
           </label>
         </div>

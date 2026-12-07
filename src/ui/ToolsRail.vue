@@ -37,6 +37,7 @@ const emit = defineEmits<{
   catalog: []
   chooseSample: [sample: SceneObject, dragging?: boolean]
   removeSample: [id: string]
+  renameSample: [id: string, name: string]
   dragEnd: []
   dimension: []
   text: []
@@ -344,6 +345,7 @@ const drawShapes: readonly { id: DrawingTool; label: string }[] = [
           :samples="samples"
           @choose="(sample, dragging) => emit('chooseSample', sample, dragging)"
           @remove="emit('removeSample', $event)"
+          @rename="(id, name) => emit('renameSample', id, name)"
           @drag-end="emit('dragEnd')"
         />
       </div>

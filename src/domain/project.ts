@@ -1,3 +1,4 @@
+import type { RasterBackdrop } from './backdrop'
 import type { Annotation } from './annotations'
 import { defaultPrintSettings } from './printSettings'
 import type { PrintSettings } from './printSettings'
@@ -46,6 +47,7 @@ export interface ProjectDocument {
   units: 'mm'
   plot: Plot
   plotStyle?: PlotStyle
+  backdrop?: RasterBackdrop
   shapes: SceneObject[]
   samples: SceneObject[]
   annotations: Annotation[]

@@ -25,6 +25,7 @@ export function cornerLimit(polygon: Polygon, cornerId: string) {
 }
 
 export function bendEdge<T extends EditableContour>(contour: T, edgeStart: string, bendMm: number): Result<T> {
+  if (contour.smooth) return { ok: false, error: 'Отключите «Плавная кривая» перед настройкой круговой дуги.' }
   const index = contour.vertices.findIndex(({ id }) => id === edgeStart)
   const count = contour.vertices.length
   if (index < 0 || (contour.kind === 'line' && index >= count - 1)) {
@@ -49,6 +50,7 @@ export function bendEdge<T extends EditableContour>(contour: T, edgeStart: strin
 }
 
 export function roundCorner(polygon: Polygon, cornerId: string, roundMm: number): Result<Polygon> {
+  if (polygon.smooth) return { ok: false, error: 'Отключите «Плавная кривая» перед скруглением угла.' }
   if (!polygon.vertices.some(({ id }) => id === cornerId) || !Number.isFinite(roundMm) || roundMm < 0) {
     return { ok: false, error: 'Укажите вершину и неотрицательный радиус.' }
   }

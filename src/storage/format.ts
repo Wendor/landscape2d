@@ -1,10 +1,11 @@
+import type { RasterBackdrop } from '../domain/backdrop'
 import { validatePlotSize } from '../domain/project'
 import type { PlotStyle, ProjectDocument } from '../domain/project'
 import type { Annotation, DimensionAnchor } from '../domain/annotations'
 import { refreshAnchors } from '../domain/annotations'
 import { defaultPrintSettings } from '../domain/printSettings'
 import type { PrintSettings } from '../domain/printSettings'
-import { createObject, defaultLayers, families, layerNames, patterns, plantSymbols, strokeTypes } from '../domain/scene'
+import { createObject, defaultLayers, families, fixtureSymbols, layerNames, patterns, plantSymbols, strokeTypes } from '../domain/scene'
 import type { Layer, LayerId, ObjectGroup, SceneObject, ShapeStyle } from '../domain/scene'
 import type { Point, Shape, Vertex } from '../domain/shapes'
 import { arcFromBend } from '../geometry/arcs'
@@ -101,7 +102,24 @@ function readShape(value: unknown, ids: Set<string>, legacy: boolean): Shape | u
     }
     return false
   })) return
-  return { id, kind, vertices }
+  if (value.smooth !== undefined && typeof value.smooth !== 'boolean') return
+  const smoothing = value.smooth ? { smooth: true } : {}
+  if (kind === 'polygon' && value.holes !== undefined) {
+    if (!Array.isArray(value.holes)) return
+    const holes: Point[][] = []
+    for (const raw of value.holes) {
+      if (!Array.isArray(raw)) return
+      const ring = raw.map(readPoint)
+      if (ring.some(p => !p)) return
+      holes.push(ring as Point[])
+    }
+    const shape = { id, kind: kind as 'polygon', vertices, holes, ...smoothing }
+    if (contourIssue(shape)) return
+    return shape
+  }
+  const shape = { id, kind: kind as 'polygon' | 'line', vertices, ...smoothing }
+  if (kind === 'polygon' && contourIssue({ ...shape, kind })) return
+  return shape
 }
 
 function readAnchor(value: unknown): DimensionAnchor | undefined {
@@ -221,6 +239,18 @@ function readLayers(value: unknown): Layer[] | undefined {
   return layers
 }
 
+function readBackdrop(value: unknown): RasterBackdrop | undefined {
+  if (!isRecord(value)) return
+  const { dataUrl, widthPx, heightPx, mmPerPixel, angle, opacity, visible, locked } = value
+  const origin = readPoint(value.origin)
+  if (!origin || typeof dataUrl !== 'string' || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)
+    || dataUrl.length > 30_000_000 || !isFiniteNumber(widthPx) || !isFiniteNumber(heightPx)
+    || widthPx <= 0 || heightPx <= 0 || !isFiniteNumber(mmPerPixel) || mmPerPixel <= 0
+    || !Number.isFinite(widthPx * heightPx * mmPerPixel ** 2) || !isFiniteNumber(angle)
+    || !isFiniteNumber(opacity) || opacity < 0 || opacity > 1 || typeof visible !== 'boolean' || typeof locked !== 'boolean') return
+  return { dataUrl, widthPx, heightPx, origin, mmPerPixel, angle, opacity, visible, locked }
+}
+
 export function validateProject(value: unknown): Result<ProjectDocument> {
   if (!isRecord(value)) return { ok: false, error: 'Файл не содержит проект участка.' }
   const legacy = value.schemaVersion === 1
@@ -291,6 +321,11 @@ export function validateProject(value: unknown): Result<ProjectDocument> {
         if (!symbol) return
         object.plant = { species: item.plant.species, symbol }
       }
+      if (item.symbol !== undefined) {
+        const symbol = fixtureSymbols.find(s => s === item.symbol)
+        if (!symbol) return
+        object.symbol = symbol
+      }
       objects.push(object)
     }
     return objects
@@ -304,7 +339,9 @@ export function validateProject(value: unknown): Result<ProjectDocument> {
   if (!annotations) return { ok: false, error: 'Разметка листа недопустима.' }
   const plotStyle = value.plotStyle === undefined ? undefined : readPlotStyle(value.plotStyle)
   if (value.plotStyle !== undefined && !plotStyle) return { ok: false, error: 'Оформление участка недопустимо.' }
-  return { ok: true, value: refreshAnchors({ schemaVersion: 4, id, title, units, printSettings, plot,
+  const backdrop = value.backdrop === undefined ? undefined : readBackdrop(value.backdrop)
+  if (value.backdrop !== undefined && !backdrop) return { ok: false, error: 'Параметры растровой подложки недопустимы.' }
+  return { ok: true, value: refreshAnchors({ ...(backdrop ? { backdrop } : {}), schemaVersion: 4, id, title, units, printSettings, plot,
     ...(plotStyle ? { plotStyle } : {}), shapes, layers, groups, samples, annotations }) }
 }
 

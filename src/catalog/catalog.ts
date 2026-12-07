@@ -34,6 +34,34 @@ export const catalog: readonly SceneObject[] = [
     plant: { species: 'Куст', symbol: 'round' } },
   { ...sample(line('path'), 'path', 'Дорожка', 'surfaces', { fill: '#ded0b8', stroke: '#796651' }), pathWidthMm: 1200 },
   sample(line('fence'), 'fence', 'Ограда', 'surfaces', { stroke: '#5d584d', strokeType: 'dashed' }),
+  { ...sample(rectangle('car', 2000, 5000), 'parking', 'Парковка / авто', 'buildings', { fill: '#c4cbd0' }), symbol: 'car' },
+  { ...sample(rectangle('gate', 4000, 2000), 'gate', 'Ворота распашные', 'buildings', { fillEnabled: false }), symbol: 'gate' },
+  { ...sample(rectangle('sliding-gate', 4000, 500), 'gate', 'Ворота откатные', 'buildings', { fillEnabled: false }), symbol: 'wicket' },
+  { ...sample(rectangle('wicket', 1000, 1000), 'gate', 'Калитка', 'buildings', { fillEnabled: false }), symbol: 'wicket' },
+  sample(rectangle('bath', 4000, 5000), 'bath', 'Баня', 'buildings', { fill: '#d8b695', pattern: 'boardsH' }),
+  { ...sample(circle('gazebo', 2000), 'gazebo', 'Беседка', 'buildings', { fill: '#ddceb5' }), symbol: 'gazebo' },
+  { ...sample(rectangle('pool', 4000, 7000), 'water', 'Бассейн', 'surfaces', { fill: '#a6d9e7', stroke: '#3d7c97' }), symbol: 'pool' },
+  { ...sample(rectangle('bbq', 1500, 2000), 'bbq', 'Барбекю', 'buildings', { fill: '#d9b29d' }), symbol: 'bbq' },
+  { ...sample(rectangle('swing', 2500, 1800), 'swing', 'Качели', 'buildings', { fillEnabled: false }), symbol: 'swing' },
+  { ...sample(rectangle('greenhouse', 3000, 6000), 'greenhouse', 'Теплица', 'buildings', { fill: '#c4dfdb' }), symbol: 'greenhouse' },
+  { ...sample(rectangle('bed', 1000, 3000), 'bed', 'Высокая грядка', 'surfaces', { fill: '#aa8263', pattern: 'boardsH' }), symbol: 'bed' },
+  { ...sample(rectangle('steps', 1500, 2500), 'steps', 'Ступени', 'surfaces', { fill: '#d6d1c9', pattern: 'boardsH' }), symbol: 'steps' },
+  { ...sample(circle('well', 600), 'well', 'Колодец / септик', 'buildings', { fill: '#dbd6ca' }), symbol: 'well' },
+  { ...sample(circle('light', 250), 'light', 'Светильник', 'buildings', { fill: '#f4dd8a' }), symbol: 'light' },
+  { ...sample(circle('sprinkler', 3000), 'sprinkler', 'Дождеватель (радиус 3 м)', 'surfaces', { fill: '#a6d9e7', opacity: .2, strokeType: 'dashed' }), symbol: 'sprinkler' },
+  ...([
+    ['thuja', 'Туя Смарагд', 700, 'spiky', 'tree'],
+    ['pine', 'Сосна горная', 2000, 'conifer', 'tree'],
+    ['apple', 'Яблоня плодовая', 2500, 'branched', 'tree'],
+    ['birch', 'Берёза', 3500, 'radiant', 'tree'],
+    ['hydrangea', 'Гортензия', 900, 'cloud', 'shrub'],
+    ['spirea', 'Спирея', 600, 'round', 'shrub'],
+    ['boxwood', 'Самшит / топиар', 500, 'topiary', 'shrub'],
+    ['juniper', 'Можжевельник', 1200, 'spiky', 'shrub'],
+  ] as const).map(([id, name, radius, symbol, family]): SceneObject => ({
+    ...sample(circle(id, radius), family, name, 'plants', { fill: '#9dc38f', stroke: '#427552' }),
+    plant: { species: name, symbol },
+  })),
 ]
 
 export function sampleAnchor(shape: SceneObject) {
@@ -60,7 +88,7 @@ export function saveSample(shape: SceneObject, name: string) {
 }
 
 export function availableFamilies(shape: SceneObject) {
-  return catalog.filter(({ family }) => {
+  return catalog.filter((entry, index) => catalog.findIndex(s => s.family === entry.family) === index).filter(({ family }) => {
     if (family === 'path' || family === 'fence') return shape.kind === 'line'
     if (family === 'tree' || family === 'shrub') return shape.kind === 'circle'
     return shape.kind !== 'line'

@@ -95,6 +95,7 @@ export function flipObjects(objects: readonly SceneObject[], axis: FlipAxis): Sc
     }
     return {
       ...object,
+      ...(object.kind === 'polygon' && object.holes ? { holes: object.holes.map(r => r.map(mirror)) } : {}),
       vertices: object.vertices.map((vertex) => ({
         ...vertex,
         ...mirror(vertex),

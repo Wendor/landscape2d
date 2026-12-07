@@ -83,7 +83,8 @@ function onWindowKey(event: KeyboardEvent) {
   }
 }
 
-function onWindowViewportChange() {
+function onWindowViewportChange(event: Event) {
+  if (event.type === 'scroll' && event.target !== document && event.target !== window) return
   emit('close')
 }
 

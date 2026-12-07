@@ -3,6 +3,7 @@ import type { Result } from '../domain/units'
 
 import { arcExtrema, arcFraction, arcFromBend, arcPoint } from './arcs'
 import type { CircularArc } from './arcs'
+import { sampleSpline } from './spline'
 import { maximumRadius, resolveCorner } from './fillets'
 
 export const geometryToleranceMm = 0.1
@@ -105,7 +106,9 @@ export function shapeVertices(shape: Shape): Vertex[] {
 
 export function shapeEdges(shape: Shape): Edge[] {
   if (shape.kind === 'circle' || shape.kind === 'ellipse') return []
-  const vertices = shapeVertices(shape)
+  const vertices: Vertex[] = (shape.kind === 'polygon' || shape.kind === 'line') && shape.smooth
+    ? sampleSpline(shape.vertices, shape.kind === 'polygon').map((p, i) => ({ ...p, id: `${shape.id}:spline:${i}` }))
+    : shapeVertices(shape)
   const count = shape.kind === 'line' ? vertices.length - 1 : vertices.length
   const corners = vertices.map((_, index) => resolveCorner(vertices, index))
   return vertices.slice(0, count).flatMap((start, index): Edge[] => {
@@ -176,9 +179,10 @@ export function shapeMetrics(shape: Shape) {
   const area = anchor ? edges.reduce((sum, { arc, start, end }) =>
     sum + cross(anchor, start, end) / 2 + (arc ? arc.radius ** 2 / 2 * (arc.sweep - Math.sin(arc.sweep)) : 0), 0) : 0
   return {
-    areaM2: shape.kind === 'line' ? 0 : Math.abs(area) / 1_000_000,
+    areaM2: shape.kind === 'line' ? 0 : (Math.abs(area) - (shape.holes ?? []).reduce((sum, ring) => sum + Math.abs(signedArea(ring)), 0)) / 1_000_000,
     perimeterMm: edges.reduce((sum, { start, end, arc }) =>
-      sum + (arc ? arc.radius * Math.abs(arc.sweep) : distance(start, end)), 0),
+      sum + (arc ? arc.radius * Math.abs(arc.sweep) : distance(start, end)), 0)
+      + (shape.kind === 'polygon' ? (shape.holes ?? []).reduce((sum, ring) => sum + ring.reduce((n, p, i) => n + distance(p, ring[(i + 1) % ring.length]), 0), 0) : 0),
   }
 }
 
@@ -208,7 +212,34 @@ export function polygonIssue(points: readonly Point[]): { message: string; edges
   }
 }
 
-export function contourIssue(polygon: Polygon) {
+export function pointInRing(point: Point, ring: readonly Point[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j]
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside
+  }
+  return inside
+}
+
+export function contourIssue(polygon: Polygon): { message: string; edges: number[] } | undefined {
+  if (polygon.holes?.length) {
+    const outer = { ...polygon, holes: undefined }
+    const issue = contourIssue(outer)
+    if (issue) return issue
+    const edges = shapeEdges(outer)
+    const boundary = edges.flatMap(e => e.arc ? Array.from({ length: 64 }, (_, i) => arcPoint(e.arc!, i / 64)) : [e.start])
+    const rings = [boundary, ...polygon.holes]
+    for (let h = 1; h < rings.length; h++) {
+      const ring = rings[h]
+      if (polygonIssue(ring) || !ring.every(p => pointInRing(p, boundary))) return { message: 'Отверстие должно лежать строго внутри контура.', edges: [] }
+      for (let k = 0; k < h; k++) {
+        const other = rings[k]
+        if (ring.some((a, i) => other.some((b, j) => crossesOrTouches(a, ring[(i + 1) % ring.length], b, other[(j + 1) % other.length])))
+          || k > 0 && (pointInRing(ring[0], other) || pointInRing(other[0], ring))) return { message: 'Отверстия не должны касаться границ или пересекаться.', edges: [] }
+      }
+    }
+  }
+  if (polygon.smooth) return polygonIssue(sampleSpline(polygon.vertices, true))
   if (!polygon.vertices.some(({ bendMm, roundMm }) => bendMm || roundMm)) return polygonIssue(polygon.vertices)
   if (polygon.vertices.some(({ roundMm }, index) => roundMm && roundMm > maximumRadius(polygon.vertices, index) + 1e-8)) {
     return { message: 'Скругления выходят за границы соседних рёбер.', edges: [] }

@@ -1,3 +1,4 @@
+import { subtractContourHoles } from './holes'
 import type { LayerId, SceneObject } from '../domain/scene'
 import type { Ellipse, Point, Polygon } from '../domain/shapes'
 import type { Result } from '../domain/units'
@@ -168,6 +169,10 @@ function splitCircle(shape: SceneObject & { kind: 'circle' }, guide: ReturnType<
 }
 
 export function splitShape(shape: SceneObject, start: Point, end: Point): Result<Contour[]> {
+  if (shape.kind === 'polygon' && shape.holes?.length) {
+    const result = splitShape({ ...shape, holes: undefined }, start, end)
+    return result.ok ? subtractContourHoles(result.value, shape.holes) : result
+  }
   const guide = cutLine(start, end)
   if (!Number.isFinite(guide.length) || guide.length <= tolerance) return failure('Проведите отрезок через фигуру.')
   if (shape.plant) return failure('Этот условный знак нельзя разделить.')
@@ -220,6 +225,10 @@ export function splitShape(shape: SceneObject, start: Point, end: Point): Result
 }
 
 export function splitShapeByArc(shape: SceneObject, start: Point, end: Point, bendMm: number): Result<Contour[]> {
+  if (shape.kind === 'polygon' && shape.holes?.length) {
+    const result = splitShapeByArc({ ...shape, holes: undefined }, start, end, bendMm)
+    return result.ok ? subtractContourHoles(result.value, shape.holes) : result
+  }
   if (!Number.isFinite(bendMm)) return failure('Некорректный прогиб дуги разреза.')
   if (Math.abs(bendMm) <= tolerance) return splitShape(shape, start, end)
   if (shape.plant) return failure('Этот условный знак нельзя разделить.')
@@ -389,8 +398,13 @@ export function mergeShapes(
   const secondStart = hitAt(b, shared.second, shared.end)
   const secondEnd = hitAt(b, shared.second, shared.start)
   if (secondStart.fraction >= secondEnd.fraction) return failure('Фигуры лежат по одну сторону общей границы.')
-  return fromEdges(appearance === 'first' ? first : second, first.id,
+  const result = fromEdges(appearance === 'first' ? first : second, first.id,
     [...trace(a, firstEnd, firstStart), ...trace(b, secondEnd, secondStart)], new Set<string>())
+  const holes = [first, second].flatMap(s => s.kind === 'polygon' ? s.holes ?? [] : [])
+  if (!result.ok || !holes.length) return result
+  const withHoles = { ...result.value, holes }
+  const issue = contourIssue(withHoles)
+  return issue ? failure(issue.message) : { ok: true, value: withHoles }
 }
 
 export function allSharedBoundaries(

@@ -32,66 +32,72 @@ function apply() {
 </script>
 
 <template>
-  <fieldset
-    class="label-settings"
-    :disabled="!writable"
+  <details
+    class="inspector-section object-labels-section"
+    open
   >
-    <legend>Размеры и подписи</legend>
-    <div class="inline-actions">
-      <label class="view-option"><input
-        type="checkbox"
-        :checked="!!object.showLabel"
-        @change="emit('update', { showLabel: ($event.target as HTMLInputElement).checked })"
-      > Подпись на объекте</label>
-      <label
-        v-if="object.kind !== 'line'"
-        class="view-option"
-      ><input
-        type="checkbox"
-        :checked="!!object.showArea"
-        @change="emit('update', { showArea: ($event.target as HTMLInputElement).checked })"
-      > Площадь на объекте</label>
-      <label
-        v-if="hasMeasurableEdges(object)"
-        class="view-option"
-      ><input
-        type="checkbox"
-        :checked="!!object.showDimensions"
-        @change="emit('update', { showDimensions: ($event.target as HTMLInputElement).checked })"
-      > Постоянные размеры сторон</label>
-    </div>
-    <template v-if="object.showLabel || object.showArea || object.showDimensions">
-      <label class="field">Высота подписи, мм<input
-        v-model="size"
-        inputmode="decimal"
-      ></label>
-      <div
-        v-if="object.showLabel || object.showArea"
-        class="coordinate-row"
-      >
-        <label class="field">Смещение подписи по X, м<input
-          v-model="x"
-          inputmode="decimal"
-        ></label>
-        <label class="field">Смещение подписи по Y, м<input
-          v-model="y"
-          inputmode="decimal"
-        ></label>
+    <summary>Размеры и подписи</summary>
+    <fieldset
+      class="label-settings"
+      :disabled="!writable"
+      aria-label="Настройки размеров и подписей"
+    >
+      <div class="inline-actions">
+        <label class="view-option"><input
+          type="checkbox"
+          :checked="!!object.showLabel"
+          @change="emit('update', { showLabel: ($event.target as HTMLInputElement).checked })"
+        > Подпись на объекте</label>
+        <label
+          v-if="object.kind !== 'line'"
+          class="view-option"
+        ><input
+          type="checkbox"
+          :checked="!!object.showArea"
+          @change="emit('update', { showArea: ($event.target as HTMLInputElement).checked })"
+        > Площадь на объекте</label>
+        <label
+          v-if="hasMeasurableEdges(object)"
+          class="view-option"
+        ><input
+          type="checkbox"
+          :checked="!!object.showDimensions"
+          @change="emit('update', { showDimensions: ($event.target as HTMLInputElement).checked })"
+        > Постоянные размеры сторон</label>
       </div>
-      <button
-        type="button"
-        class="toolbar-button compact"
-        @click="apply"
-      >
-        Применить оформление подписи
-      </button>
-      <p
-        v-if="error"
-        class="field-error"
-        role="alert"
-      >
-        {{ error }}
-      </p>
-    </template>
-  </fieldset>
+      <template v-if="object.showLabel || object.showArea || object.showDimensions">
+        <label class="field">Высота подписи, мм<input
+          v-model="size"
+          inputmode="decimal"
+        ></label>
+        <div
+          v-if="object.showLabel || object.showArea"
+          class="coordinate-row"
+        >
+          <label class="field">Смещение подписи по X, м<input
+            v-model="x"
+            inputmode="decimal"
+          ></label>
+          <label class="field">Смещение подписи по Y, м<input
+            v-model="y"
+            inputmode="decimal"
+          ></label>
+        </div>
+        <button
+          type="button"
+          class="toolbar-button compact"
+          @click="apply"
+        >
+          Применить оформление подписи
+        </button>
+        <p
+          v-if="error"
+          class="field-error"
+          role="alert"
+        >
+          {{ error }}
+        </p>
+      </template>
+    </fieldset>
+  </details>
 </template>

@@ -32,11 +32,11 @@ defineProps<{
       fill="none"
     >
       <path
-        v-if="styleDefinition.pattern === 'diagonal' || styleDefinition.pattern === 'cross'"
+        v-if="styleDefinition.pattern === 'diagonal' || styleDefinition.pattern === 'cross' || styleDefinition.pattern === 'diamonds'"
         d="M -1 13 L 13 -1 M -1 1 L 1 -1 M 11 13 L 13 11"
       />
       <path
-        v-if="styleDefinition.pattern === 'cross'"
+        v-if="styleDefinition.pattern === 'cross' || styleDefinition.pattern === 'diamonds'"
         d="M -1 -1 L 13 13 M -1 11 L 1 13 M 11 -1 L 13 1"
       />
       <path
@@ -46,6 +46,14 @@ defineProps<{
       <path
         v-if="styleDefinition.pattern === 'pavers'"
         d="M 0 0 H 12 M 0 6 H 12 M 3 0 V 6 M 9 6 V 12"
+      />
+      <path
+        v-if="styleDefinition.pattern === 'boardsH'"
+        d="M0 0 H12 M0 6 H12"
+      />
+      <path
+        v-if="styleDefinition.pattern === 'boardsV'"
+        d="M0 0 V12 M6 0 V12"
       />
       <circle
         v-if="styleDefinition.pattern === 'dots'"

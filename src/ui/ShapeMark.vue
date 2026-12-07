@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
-import type { PlantStyle, ShapeStyle } from '../domain/scene'
+import type { PlantStyle, ShapeStyle, FixtureSymbol, SceneObject } from '../domain/scene'
 import ShapePattern from './ShapePattern.vue'
 import PathOutlineMask from './PathOutlineMask.vue'
 import type { Shape } from '../domain/shapes'
 import type { Camera } from '../editor/camera'
 import { worldToScreen } from '../editor/camera'
+import { splineSegments } from '../geometry/spline'
+import { scallopedOutline, fixtureLines } from '../render/decorations'
 import { plantLines } from '../render/plantSymbol'
 import { boundsOf, shapeBounds, shapeEdges, shapeVertices } from '../geometry/primitives'
 
@@ -15,6 +17,7 @@ const props = defineProps<{
   appearance?: ShapeStyle
   selected?: boolean
   plant?: PlantStyle
+  symbol?: FixtureSymbol
   pathWidthMm?: number
   worldPattern?: boolean
   patternId?: string
@@ -31,9 +34,9 @@ const outline = computed(() => {
     '--object-fill': !filled ? 'none' : appearance.pattern === 'solid' ? appearance.fill : `url(#${activePatternId.value})`,
     '--object-opacity': filled ? appearance.opacity : 0,
     '--object-stroke': appearance.stroke,
-    '--object-stroke-opacity': appearance.strokeOpacity ?? 1,
+    '--object-stroke-opacity': appearance.strokeType === 'scalloped' ? 0 : appearance.strokeOpacity ?? 1,
     '--object-width': Math.max(0, appearance.strokeMm * 4),
-    '--object-dash': { solid: 'none', dashed: '6 4', dotted: '1 3' }[appearance.strokeType],
+    '--object-dash': { solid: 'none', dashed: '6 4', dotted: '1 3', scalloped: 'none' }[appearance.strokeType],
   }
 })
 const shape = computed(() => props.shape)
@@ -48,7 +51,19 @@ const curvedPath = computed(() => {
   const hasCurves = value.kind === 'polygon'
     ? value.vertices.some(({ bendMm, roundMm }) => bendMm || roundMm)
     : value.vertices.slice(0, -1).some(({ bendMm }) => bendMm)
-  if (!hasCurves) return
+  if (value.smooth) {
+    const segments = splineSegments(value.vertices, value.kind === 'polygon')
+    const commands = segments.map((c, i) => {
+      const a = worldToScreen(props.camera, c.start), b = worldToScreen(props.camera, c.first), d = worldToScreen(props.camera, c.second), e = worldToScreen(props.camera, c.end)
+      return `${i ? '' : `M${a.x} ${a.y}`} C${b.x} ${b.y} ${d.x} ${d.y} ${e.x} ${e.y}`
+    })
+    if (value.kind === 'polygon') {
+      commands.push('Z')
+      for (const ring of value.holes ?? []) commands.push(ring.map((p, i) => { const s = worldToScreen(props.camera, p); return `${i ? 'L' : 'M'}${s.x} ${s.y}` }).join(' ') + ' Z')
+    }
+    return commands.join(' ')
+  }
+  if (!hasCurves && !(value.kind === 'polygon' && value.holes?.length)) return
   const edges = shapeEdges(value)
   if (!edges.length) return
   const start = worldToScreen(props.camera, edges[0].start)
@@ -58,7 +73,12 @@ const curvedPath = computed(() => {
     const radius = edge.arc.radius * props.camera.scale
     return `A${radius} ${radius} 0 ${Number(Math.abs(edge.arc.sweep) > Math.PI)} ${Number(edge.arc.sweep < 0)} ${end.x} ${end.y}`
   })]
-  if (value.kind === 'polygon') commands.push('Z')
+  if (value.kind === 'polygon') {
+    commands.push('Z')
+    for (const ring of value.holes ?? []) {
+      commands.push(ring.map((p, i) => { const s = worldToScreen(props.camera, p); return `${i ? 'L' : 'M'}${s.x} ${s.y}` }).join(' ') + ' Z')
+    }
+  }
   return commands.join(' ')
 })
 
@@ -78,6 +98,8 @@ const origin = computed(() => {
   if (value.kind === 'circle' || value.kind === 'ellipse') return worldToScreen(props.camera, value.center)
   return { x: 0, y: 0 }
 })
+const fixtureMarks = computed(() => props.symbol ? fixtureLines({ ...props.shape, symbol: props.symbol } as SceneObject).map(l => ({ start: worldToScreen(props.camera, l.start), end: worldToScreen(props.camera, l.end) })) : [])
+const scallops = computed(() => props.appearance?.strokeType === 'scalloped' ? scallopedOutline(props.shape).map((p, i) => { const s = worldToScreen(props.camera, p); return `${i ? 'L' : 'M'}${s.x} ${s.y}` }).join(' ') + (props.shape.kind === 'line' ? '' : ' Z') : undefined)
 const plantMarks = computed(() => {
   const shape = props.shape
   if (shape.kind !== 'circle' || !props.plant) return []
@@ -157,6 +179,7 @@ const plantMarks = computed(() => {
       v-else-if="shape.kind === 'line' && curvedPath"
       class="shape-mark open-shape"
       :d="curvedPath"
+      fill-rule="evenodd"
     />
     <polyline
       v-else-if="shape.kind === 'line'"
@@ -167,14 +190,41 @@ const plantMarks = computed(() => {
       v-else-if="curvedPath"
       class="shape-mark"
       :d="curvedPath"
+      fill-rule="evenodd"
     />
     <polygon
       v-else
       class="shape-mark"
       :points="points"
     />
+    <path
+      v-if="scallops"
+      :d="scallops"
+      fill="none"
+      :stroke="appearance?.stroke"
+      :stroke-width="(appearance?.strokeMm ?? .35) * 4"
+      :stroke-opacity="appearance?.strokeOpacity ?? 1"
+      pointer-events="none"
+    />
+    <g
+      v-if="fixtureMarks.length"
+      class="fixture-symbol"
+      :stroke="appearance?.stroke ?? '#3d7158'"
+      fill="none"
+      pointer-events="none"
+    >
+      <line
+        v-for="(line, index) in fixtureMarks"
+        :key="index"
+        :x1="line.start.x"
+        :y1="line.start.y"
+        :x2="line.end.x"
+        :y2="line.end.y"
+      />
+    </g>
     <g
       v-if="plantMarks.length"
+
       class="plant-symbol"
       pointer-events="none"
     >

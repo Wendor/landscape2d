@@ -19,7 +19,7 @@ import {
 import { denominators } from '../print/layout'
 import type { PrintSettings } from '../domain/printSettings'
 import { formatMeasurement, formatMetres, parseLength } from '../domain/units'
-import { canUnionShapes, unionShapes, splitShapeByShape } from '../geometry/booleanOps'
+import { booleanShapes, canUnionShapes, unionShapes, splitShapeByShape } from '../geometry/booleanOps'
 import { offsetPlot, offsetShape } from '../geometry/offset'
 import { pruneEmptyGroups } from '../editor/selection'
 import { commit, redo, startHistory, undo } from '../editor/history'
@@ -37,6 +37,9 @@ import PlotSizeForm from './PlotSizeForm.vue'
 import PlotCanvas from './PlotCanvas.vue'
 import CoordinateForm from './CoordinateForm.vue'
 import ObjectInspector from './ObjectInspector.vue'
+import BackdropPanel from './BackdropPanel.vue'
+import BalanceDialog from './BalanceDialog.vue'
+import type { RasterBackdrop } from '../domain/backdrop'
 import ObjectSizing from './ObjectSizing.vue'
 import LayerPanel from './LayerPanel.vue'
 import ContourPanel from './ContourPanel.vue'
@@ -142,6 +145,7 @@ const titleInput = ref<HTMLInputElement>()
 const titleDraft = ref('')
 const savedProjects = shallowRef<SavedProject[]>([])
 const showProjects = ref(false)
+const showBalance = ref(false)
 const showShortcuts = ref(false)
 const toast = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | undefined
@@ -621,6 +625,37 @@ function removeGuide(id: string) {
   userGuides.value = userGuides.value.filter((guide) => guide.id !== id)
 }
 
+function updateBackdrop(backdrop: RasterBackdrop | undefined) {
+  const current = project.value
+  if (current && siteEditable.value) applyDocument({ ...current, backdrop })
+}
+
+function booleanSelection(op: 'difference' | 'intersection') {
+  const current = project.value
+  if (!current || selected.value.length !== 2) return
+  const ordered = visibleObjects(current).filter(s => selectedIds.value.includes(s.id))
+  const [target, cutter] = ordered
+  const result = booleanShapes(target, cutter, op)
+  if (!result.ok) { showToast(result.error); return }
+  const shapes = current.shapes.flatMap(s => s.id === target.id ? result.value : [s])
+  applyDocument(pruneEmptyGroups({ ...current, shapes }))
+  scene.clear()
+  result.value.forEach((s, i) => scene.select(s.id, i > 0))
+  showToast(op === 'difference' ? 'Верхняя фигура вычтена из нижней' : 'Пересечение построено')
+}
+
+function addArray(objects: SceneObject[]) {
+  const current = project.value
+  if (!current || !objects.length) return
+  if (objects.some(s => !current.layers.some(l => l.id === s.layerId && l.visible && !l.locked))) {
+    showToast('Разблокируйте слой образца.'); return
+  }
+  applyDocument({ ...current, shapes: [...current.shapes, ...objects] })
+  scene.clear()
+  objects.forEach((s, i) => scene.select(s.id, i > 0))
+  showToast(`Добавлено объектов: ${objects.length}`)
+}
+
 function unionSelection() {
   const current = project.value
   if (!current || selected.value.length < 2) return
@@ -831,6 +866,14 @@ function storeSample(object: SceneObject, name: string) {
   applyDocument({ ...current, samples: [...current.samples, saveSample(object, name || object.name)] })
 }
 
+function renameSample(id: string, name: string) {
+  const current = project.value
+  if (!current || !name.trim()) return
+  applyDocument({ ...current, samples: current.samples.map(s => s.id === id ? { ...s, name: name.trim() } : s) })
+  if (pendingSample.value?.id === id) pendingSample.value = { ...pendingSample.value, name: name.trim() }
+  if (lastSample.value?.id === id) lastSample.value = { ...lastSample.value, name: name.trim() }
+}
+
 function removeSample(id: string) {
   const current = project.value
   if (!current) return
@@ -947,7 +990,7 @@ function pasteFromClipboard() {
 }
 
 function onKeyDown(event: KeyboardEvent) {
-  if (printing.value || showProjects.value) return
+  if (printing.value || showProjects.value || showBalance.value) return
   if (showShortcuts.value) {
     if (event.key === 'Escape' || event.key === '?') {
       event.preventDefault()
@@ -1885,6 +1928,26 @@ function makeCopy() {
         </svg>
       </button>
       <button
+        v-if="project"
+        class="toolbar-button icon-button"
+        type="button"
+        aria-label="Баланс территории"
+        title="Баланс территории: площади, длины и растения"
+        aria-haspopup="dialog"
+        @click="showBalance = true"
+      >
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linejoin="round"
+        >
+          <path d="M2.5 2.5h11v11h-11zM2.5 6h11M7 2.5v11M7 9.5h6.5" />
+        </svg>
+      </button>
+      <button
         v-if="history"
         class="toolbar-button icon-button primary-action"
         type="button"
@@ -2241,6 +2304,7 @@ function makeCopy() {
       @catalog="toggleCatalogFlyout"
       @choose-sample="chooseSample"
       @remove-sample="removeSample"
+      @rename-sample="renameSample"
       @drag-end="flyout = null"
       @dimension="startNote('dimension')"
       @text="startNote('text')"
@@ -2291,6 +2355,7 @@ function makeCopy() {
       :show-transform-controls="showTransformControls"
       :pan-mode="panMode"
       :plot-style="project ? effectivePlotStyle : undefined"
+      :backdrop="project?.backdrop"
       :eyedropper="eyedropperActive"
       :north-angle="project?.printSettings.northAngle"
       :scale-denominator="canvasScaleDenominator"
@@ -2652,6 +2717,8 @@ function makeCopy() {
             @rectify="rectifySelection"
             @union="unionSelection"
             @split-by-shape="splitByShapeSelection"
+            @boolean="booleanSelection"
+            @array="addArray"
             @offset="offsetSelection"
             @align="scene.align"
             @distribute="scene.distribute"
@@ -2690,6 +2757,12 @@ function makeCopy() {
               @update="updatePlotStyle"
               @reset="resetPlotStyle"
             />
+            <BackdropPanel
+              v-if="project && siteEditable"
+              :image="project.backdrop"
+              :plot="project.plot"
+              @update="updateBackdrop"
+            />
             <details
               v-if="siteEditable"
               class="drawing-actions"
@@ -2722,6 +2795,7 @@ function makeCopy() {
               </div>
             </details>
           </div>
+
           <p
             v-if="drawingError || (tool && draftIssue && draftIssue.edges.length)"
             class="field-error open-error"
@@ -2807,6 +2881,12 @@ function makeCopy() {
   >
     {{ toast }}
   </div>
+
+  <BalanceDialog
+    v-if="showBalance && project"
+    :project="project"
+    @close="showBalance = false"
+  />
 
   <ProjectsDialog
     v-if="showProjects"

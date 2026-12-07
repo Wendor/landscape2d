@@ -5,7 +5,7 @@ import type { Result } from '../domain/units'
 import { arcPoint, bendFromSweep, counterclockwise } from './arcs'
 import type { CircularArc } from './arcs'
 import {
-  contourIssue, cross, distance, geometryToleranceMm as tolerance, rotatePoint, shapeEdges, signedArea,
+  contourIssue, cross, distance, geometryToleranceMm as tolerance, rotatePoint, shapeBounds, shapeEdges, signedArea,
 } from './primitives'
 import type { Edge } from './primitives'
 import { circleCircleIntersections } from './topology'
@@ -239,7 +239,18 @@ export function offsetShape(shape: SceneObject, distanceMm: number): Result<Scen
 
   const polyResult = offsetPolygon(shape, distanceMm)
   if (!polyResult.ok) return polyResult
-  return { ok: true, value: { ...baseMeta, ...polyResult.value, id } }
+  const holes: Point[][] = []
+  for (const ring of shape.holes ?? []) {
+    const hole = { id: crypto.randomUUID(), kind: 'polygon' as const, vertices: ring.map(p => ({ ...p, id: crypto.randomUUID() })) }
+    const bounds = shapeBounds(hole)
+    if (distanceMm > 0 && Math.min(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y) <= 2 * distanceMm) continue
+    const result = offsetPolygon(hole, -distanceMm)
+    if (!result.ok) return result
+    holes.push(result.value.vertices.map(({ x, y }) => ({ x, y })))
+  }
+  const value = { ...baseMeta, ...polyResult.value, ...(holes.length ? { holes } : {}), id }
+  const issue = contourIssue(value)
+  return issue ? { ok: false, error: issue.message } : { ok: true, value }
 }
 
 export function offsetPlot(plot: Plot, distanceMm: number): Result<SceneObject> {

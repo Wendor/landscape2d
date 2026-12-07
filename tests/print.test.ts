@@ -165,3 +165,23 @@ describe('recorded PDF geometry', () => {
     }
   })
 })
+
+it('prints raster backdrops and uses even-odd paths for holes', async () => {
+  const { booleanShapes } = await import('../src/geometry/booleanOps')
+  const project = createProject(20000, 30000)
+  const outer = createObject({ id: 'outside', kind: 'rectangle', origin: { x: 1000, y: 1000 }, widthMm: 10000, lengthMm: 10000, angle: 0 })
+  const cutter = createObject({ id: 'cut', kind: 'rectangle', origin: { x: 3000, y: 3000 }, widthMm: 4000, lengthMm: 4000, angle: 0 })
+  const result = booleanShapes(outer, cutter, 'difference')
+  if (!result.ok) throw new Error(result.error)
+  project.shapes = result.value
+  project.backdrop = { dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+    widthPx: 1, heightPx: 1, origin: { x: 0, y: 30000 }, mmPerPixel: 10000, angle: 0, opacity: .5, visible: true, locked: true }
+  const sheet = buildSheet(project, defaultPrintSettings, font.measure)
+  expect(sheet.plan[0].kind).toBe('image')
+  const pdf = await getDocument({ data: await writePdf(sheet, fontBytes), useSystemFonts: true }).promise
+  const page = await pdf.getPage(1)
+  const operators = (await page.getOperatorList()).fnArray
+  expect(operators).toContain(OPS.eoFill)
+  expect(operators.some(op => op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject)).toBe(true)
+  await pdf.destroy()
+})

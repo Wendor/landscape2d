@@ -8,6 +8,7 @@ const props = defineProps<{ mark: PaperMark; overflow?: boolean }>()
 const id = useId()
 const outlineId = useId()
 const path = computed(() => props.mark.kind === 'path' ? pathData(props.mark) : '')
+const outline = computed(() => props.mark.kind === 'path' && props.mark.outline ? pathData({ ...props.mark, nodes: props.mark.outline }) : path.value)
 const stripes = computed(() => props.mark.kind === 'path' && !props.overflow ? hatches(props.mark) : [])
 </script>
 
@@ -31,17 +32,31 @@ const stripes = computed(() => props.mark.kind === 'path' && !props.overflow ? h
   >
     {{ mark.text }}
   </text>
+  <image
+    v-else-if="mark.kind === 'image'"
+    :href="mark.dataUrl"
+    :x="mark.origin.x"
+    :y="mark.origin.y"
+    :width="mark.width"
+    :height="mark.height"
+    :opacity="mark.opacity"
+    :transform="`rotate(${-mark.angle} ${mark.origin.x} ${mark.origin.y})`"
+  />
   <g v-else>
     <path
       v-if="!overflow && mark.closed && mark.style.fillEnabled !== false && mark.style.opacity > 0"
       :d="path"
       :fill="mark.style.fill"
       :fill-opacity="mark.style.opacity"
+      fill-rule="evenodd"
     />
     <template v-if="stripes.length">
       <defs>
         <clipPath :id="id">
-          <path :d="path" />
+          <path
+            :d="path"
+            clip-rule="evenodd"
+          />
         </clipPath>
       </defs>
       <g
@@ -81,7 +96,7 @@ const stripes = computed(() => props.mark.kind === 'path' && !props.overflow ? h
         />
       </defs>
       <path
-        :d="path"
+        :d="outline"
         fill="none"
         :mask="mark.width && !overflow ? `url(#${outlineId})` : undefined"
         :stroke="overflow ? '#b13d31' : mark.style.stroke"

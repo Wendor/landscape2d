@@ -1,8 +1,10 @@
+import polygonClipping from 'polygon-clipping'
+import type { Polygon as ClippingPolygon } from 'polygon-clipping'
 import type { SceneObject } from '../domain/scene'
 import type { Point, Polygon } from '../domain/shapes'
 import type { Result } from '../domain/units'
 import { arcPoint } from './arcs'
-import { pathFootprint, unionFootprints } from './pathFootprint'
+import { pathFootprint } from './pathFootprint'
 import { contourIssue, cross, distance, geometryToleranceMm as tolerance, rotatePoint, shapeEdges, signedArea } from './primitives'
 import { mergeShapes, sharedBoundaries } from './topology'
 
@@ -348,7 +350,7 @@ function contourLabels({ showLabel, showArea, showDimensions, labelLayout }: Sce
   }
 }
 
-function ringToContour(template: SceneObject, id: string, ring: readonly Point[]): Result<Contour> {
+function ringToContour(template: SceneObject, id: string, ring: readonly Point[], holes: Point[][] = []): Result<Contour> {
   const vertices = simplifyRing(ring).map((point) => ({ id: crypto.randomUUID(), x: point.x, y: point.y }))
   const contour: Contour = {
     id,
@@ -358,6 +360,10 @@ function ringToContour(template: SceneObject, id: string, ring: readonly Point[]
     layerId: template.layerId,
     style: { ...template.style },
     ...contourLabels(template),
+    ...(template.groupId ? { groupId: template.groupId } : {}),
+    ...(template.visible === false ? { visible: false } : {}),
+    ...(template.locked ? { locked: true } : {}),
+    ...(holes.length ? { holes } : {}),
     vertices,
   }
   const issue = contourIssue(contour)
@@ -394,93 +400,63 @@ export function canUnionShapes(shapes: readonly SceneObject[]): boolean {
   )
 }
 
+export function clippingPolygon(shape: SceneObject): ClippingPolygon {
+  const rings = shape.kind === 'line' ? pathFootprint(shape, shape.pathWidthMm ?? 0)
+    : [toLinearRing(shape), ...(shape.kind === 'polygon' ? shape.holes ?? [] : [])]
+  return rings.map(r => r.map(({ x, y }) => [x, y]))
+}
+
+function fromClipping(template: SceneObject, polygons: polygonClipping.MultiPolygon): Result<Contour[]> {
+  const contours: Contour[] = []
+  for (const [index, polygon] of polygons.entries()) {
+    const rings = polygon.map(r => r.slice(0, -1).map(([x, y]) => ({ x, y })))
+    const result = ringToContour(template, index ? crypto.randomUUID() : template.id, rings[0], rings.slice(1))
+    if (!result.ok) return result
+    contours.push(result.value)
+  }
+  return { ok: true, value: contours }
+}
+
+export function booleanShapes(target: SceneObject, cutter: SceneObject, op: BooleanOp): Result<Contour[]> {
+  if (!canUnionShapes([target, cutter])) return { ok: false, error: 'Операция доступна для замкнутых фигур и дорожек.' }
+  try {
+    const a = clippingPolygon(target), b = clippingPolygon(cutter)
+    return fromClipping(target, polygonClipping[op](a, b))
+  } catch {
+    return { ok: false, error: 'Не удалось построить результат операции.' }
+  }
+}
+
 export function unionShapes(shapes: readonly SceneObject[]): Result<Contour> {
-  if (!canUnionShapes(shapes)) {
-    return { ok: false, error: 'Выберите две или более замкнутых фигур или дорожек.' }
-  }
+  if (!canUnionShapes(shapes)) return { ok: false, error: 'Выберите две или более замкнутых фигур или дорожек.' }
   const primary = shapes[0]
-  if (shapes.some(({ kind }) => kind === 'line')) {
-    const footprints = shapes.map((shape) => shape.kind === 'line'
-      ? pathFootprint(shape, shape.pathWidthMm ?? 0)
-      : [toLinearRing(shape)],
-    )
-    if (footprints.some(([outer]) => !outer || outer.length < 3)) {
-      return { ok: false, error: 'Не удалось построить контур одной из дорожек или фигур.' }
-    }
-    try {
-      const polygons = unionFootprints(footprints)
-      if (polygons.length !== 1) {
-        return { ok: false, error: 'Для общего контура фигуры должны перекрываться или иметь общий отрезок.' }
-      }
-      if (polygons[0].length > 1) {
-        return { ok: false, error: 'Общий контур образует внутреннее отверстие.' }
-      }
-      return ringToContour(primary, primary.id, polygons[0][0])
-    } catch {
-      return { ok: false, error: 'Не удалось объединить контуры дорожек и фигур.' }
-    }
-  }
-  if (shapes.length === 2) {
-    const inter = booleanRings(toLinearRing(shapes[0]), toLinearRing(shapes[1]), 'intersection')
+  if (shapes.length === 2 && shapes.every(s => s.kind !== 'line' && !(s.kind === 'polygon' && s.holes?.length))) {
+    const inter = booleanRings(toLinearRing(primary), toLinearRing(shapes[1]), 'intersection')
     if (!inter.outers.length) {
-      const seams = sharedBoundaries(shapes[0], shapes[1])
+      const seams = sharedBoundaries(primary, shapes[1])
       if (seams.length) {
-        const merged = mergeShapes(shapes[0], shapes[1], seams[0], 'first')
+        const merged = mergeShapes(primary, shapes[1], seams[0], 'first')
         if (merged.ok) return { ok: true, value: { ...merged.value, ...contourLabels(primary) } }
       }
     }
   }
-
-  let currentRing = toLinearRing(primary)
-  const pending = shapes.slice(1).map((shape) => toLinearRing(shape))
-  let progressed = true
-  while (pending.length && progressed) {
-    progressed = false
-    for (let i = 0; i < pending.length; i += 1) {
-      const candidate = pending[i]
-      if (!ringsOverlapOrTouch(currentRing, candidate)) continue
-      const result = booleanRings(currentRing, candidate, 'union')
-      if (result.holes.length > 0) {
-        return { ok: false, error: 'Объединение образует внутреннее отверстие (поддержка отверстий запланирована в следующем этапе).' }
-      }
-      if (result.outers.length === 1) {
-        currentRing = result.outers[0]
-        pending.splice(i, 1)
-        progressed = true
-        break
-      }
-    }
+  try {
+    const [first, ...rest] = shapes.map(clippingPolygon)
+    const result = fromClipping(primary, polygonClipping.union(first, ...rest))
+    if (!result.ok) return result
+    if (result.value.length !== 1) return { ok: false, error: 'Для общего контура фигуры должны перекрываться или иметь общий отрезок.' }
+    return { ok: true, value: result.value[0] }
+  } catch {
+    return { ok: false, error: 'Не удалось объединить контуры.' }
   }
-
-  if (pending.length > 0) {
-    return { ok: false, error: 'Фигуры не перекрываются и не соприкасаются.' }
-  }
-  return ringToContour(primary, primary.id, currentRing)
 }
 
 export function splitShapeByShape(target: SceneObject, cutter: SceneObject): Result<Contour[]> {
-  if (target.kind === 'line' || cutter.kind === 'line' || target.plant || cutter.plant) {
-    return { ok: false, error: 'Разделение по контуру доступно только для замкнутых фигур.' }
-  }
-  const ringTarget = toLinearRing(target)
-  const ringCutter = toLinearRing(cutter)
-  const inter = booleanRings(ringTarget, ringCutter, 'intersection')
-  if (!inter.outers.length) {
-    return { ok: false, error: 'Фигура-резак не пересекает целевой объект.' }
-  }
-  const diff = booleanRings(ringTarget, ringCutter, 'difference')
-  if (diff.holes.length > 0) {
-    return { ok: false, error: 'Фигура-резак целиком внутри объекта без касания границы. Вырез внутренних отверстий появится в следующем этапе (02.5).' }
-  }
-  if (!diff.outers.length) {
-    return { ok: false, error: 'Фигура-резак полностью накрывает целевой объект.' }
-  }
-  const allRings = [...diff.outers, ...inter.outers]
-  const contours: Contour[] = []
-  for (let i = 0; i < allRings.length; i += 1) {
-    const res = ringToContour(target, i === 0 ? target.id : crypto.randomUUID(), allRings[i])
-    if (!res.ok) return res
-    contours.push(res.value)
-  }
-  return { ok: true, value: contours }
+  const inter = booleanShapes(target, cutter, 'intersection')
+  if (!inter.ok) return inter
+  if (!inter.value.length) return { ok: false, error: 'Фигура-резак не пересекает целевой объект.' }
+  const diff = booleanShapes(target, cutter, 'difference')
+  if (!diff.ok) return diff
+  if (!diff.value.length) return { ok: false, error: 'Фигура-резак полностью накрывает целевой объект.' }
+  return { ok: true, value: [...diff.value, ...inter.value.map(s => ({ ...s, id: crypto.randomUUID() }))] }
 }

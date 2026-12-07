@@ -25,8 +25,8 @@ export interface ObjectGroup {
   collapsed?: boolean
 }
 
-export const patterns = ['solid', 'diagonal', 'cross', 'grid', 'dots', 'pavers'] as const
-export const strokeTypes = ['solid', 'dashed', 'dotted'] as const
+export const patterns = ['solid', 'diagonal', 'cross', 'grid', 'dots', 'pavers', 'boardsH', 'boardsV', 'diamonds'] as const
+export const strokeTypes = ['solid', 'dashed', 'dotted', 'scalloped'] as const
 
 export interface ShapeStyle {
   fill: string
@@ -40,9 +40,9 @@ export interface ShapeStyle {
 }
 
 export const families = ['figure', 'lawn', 'flowerbed', 'water', 'paving', 'house', 'shed', 'terrace',
-  'tree', 'shrub', 'path', 'fence'] as const
+  'tree', 'shrub', 'path', 'fence', 'parking', 'gate', 'bath', 'gazebo', 'bbq', 'swing', 'greenhouse', 'bed', 'steps', 'well', 'light', 'sprinkler'] as const
 export type ObjectFamily = typeof families[number]
-export const plantSymbols = ['canopy', 'round', 'conifer', 'hedge'] as const
+export const plantSymbols = ['canopy', 'round', 'conifer', 'hedge', 'cloud', 'radiant', 'spiky', 'branched', 'topiary'] as const
 export type PlantSymbol = typeof plantSymbols[number]
 
 export interface PlantStyle {
@@ -50,7 +50,11 @@ export interface PlantStyle {
   symbol: PlantSymbol
 }
 
+export const fixtureSymbols = ['car', 'gate', 'wicket', 'gazebo', 'pool', 'bbq', 'swing', 'greenhouse', 'bed', 'steps', 'well', 'light', 'sprinkler'] as const
+export type FixtureSymbol = typeof fixtureSymbols[number]
+
 export interface Appearance {
+  symbol?: FixtureSymbol
   family: ObjectFamily
   plant?: PlantStyle
   pathWidthMm?: number
