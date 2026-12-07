@@ -59,9 +59,13 @@ test('keeps unsaved work in memory and allows download after a quota failure', a
       throw new DOMException('Quota exhausted', 'QuotaExceededError')
     }
   })
+  const loggedError = page.waitForEvent('console', (message) =>
+    message.type() === 'error' && message.text().includes('QuotaExceededError'),
+  )
   await page.goto('/')
   await page.getByRole('button', { name: 'Создать участок' }).click()
   await expect(page.getByText('Ошибка — скачать копию', { exact: true })).toBeVisible()
+  await loggedError
   await expect(page.getByText('600 м²', { exact: true })).toBeVisible()
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Сохранить в файл' }).click()

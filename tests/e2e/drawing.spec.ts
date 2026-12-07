@@ -43,3 +43,24 @@ test('places a circle using decimal coordinates with the grid and snapping indep
   await page.getByRole('button', { name: 'Продолжить: План участка' }).click()
   await expect(page.getByLabel('Чертёж участка').locator('circle.shape-mark')).toHaveCount(1)
 })
+
+test('autosaves a circle drawn by dragging on the canvas', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Создать участок' }).click()
+  await page.getByRole('button', { name: 'Нарисовать', exact: true }).click()
+  await page.getByLabel('Фигура').selectOption('circle')
+  const drawing = page.getByLabel('Чертёж участка')
+  const box = (await drawing.locator('.plot-shape rect').boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 45, y, { steps: 4 })
+  await page.mouse.up()
+
+  await expect(drawing.locator('circle.shape-mark')).toHaveCount(1)
+  await expect(page.getByText('Сохранено', { exact: true })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Продолжить: План участка' }).click()
+  await expect(drawing.locator('circle.shape-mark')).toHaveCount(1)
+})

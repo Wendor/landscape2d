@@ -38,6 +38,7 @@ it('finishes prior writes before advancing the last-project pointer', async () =
 
 it('reports a lock service failure without writing the document', async () => {
   vi.useFakeTimers()
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.stubGlobal('navigator', { locks: { request: () => Promise.reject(new Error('Lock service unavailable')) } })
   const store = new ProjectStore()
   const write = vi.spyOn(store, 'write').mockResolvedValue(1)
@@ -50,7 +51,35 @@ it('reports a lock service failure without writing the document', async () => {
     expect(report).toHaveBeenLastCalledWith('error')
   } finally {
     autosave.close()
+    log.mockRestore()
     vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})
+
+it('logs a failed write and retries the document on the next flush', async () => {
+  vi.useFakeTimers()
+  const store = new ProjectStore()
+  const document = createProject(20_000, 30_000)
+  const error = new DOMException('Quota exhausted', 'QuotaExceededError')
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(store, 'read').mockResolvedValue(undefined)
+  const write = vi.spyOn(store, 'write').mockRejectedValueOnce(error).mockResolvedValue(1)
+  const report = vi.fn()
+  const autosave = new Autosave(store, report)
+  try {
+    autosave.open(document, null)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(report).toHaveBeenLastCalledWith('error')
+    autosave.flush()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(write).toHaveBeenLastCalledWith(document, null)
+    expect(report).toHaveBeenLastCalledWith('saved')
+    expect(log).toHaveBeenCalledWith(expect.any(String), error)
+  } finally {
+    autosave.close()
+    log.mockRestore()
     vi.useRealTimers()
   }
 })

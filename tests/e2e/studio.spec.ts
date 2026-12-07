@@ -90,6 +90,7 @@ test('resizes and rotates an object directly on canvas with TransformBox and sup
 
   const widthAfter = Number((await page.getByLabel('Ширина, м').inputValue()).replace(',', '.'))
   expect(widthAfter).toBeGreaterThan(6)
+  await expect(page.getByText('Сохранено', { exact: true })).toBeVisible()
 
   const rotate = drawing.locator('[data-transform-handle="rotate"]')
   const rotBox = (await rotate.boundingBox())!
@@ -104,6 +105,13 @@ test('resizes and rotates an object directly on canvas with TransformBox and sup
 
   await page.getByRole('button', { name: 'Отменить' }).click()
   await expect(page.getByLabel('Угол, °')).toHaveValue('0')
+  await expect(page.getByText('Сохранено', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Продолжить: План участка' }).click()
+  const savedBox = (await rect.boundingBox())!
+  await page.mouse.click(savedBox.x + savedBox.width / 2, savedBox.y + savedBox.height / 2)
+  expect(Number((await page.getByLabel('Ширина, м').inputValue()).replace(',', '.'))).toBe(widthAfter)
 })
 
 test('merges adjacent shapes directly on canvas via shared seam tool', async ({ page }) => {

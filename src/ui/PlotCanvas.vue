@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowReactive, useId, watch } from 'vue'
 import { classifyWheelAction, fitCamera, screenToWorld, worldToScreen, zoomAt } from '../editor/camera'
 import type { Camera, Viewport, WheelGestureState } from '../editor/camera'
 import type { Annotation, DimensionAnchor } from '../domain/annotations'
@@ -1034,7 +1034,7 @@ function onPointerDown(event: PointerEvent) {
   if (props.tool === 'rectangle' || props.tool === 'circle' || props.tool === 'ellipse' || props.tool === 'line') {
     const startScreen = localPoint(event)
     const resolved = resolvePointer(event)
-    drawDrag.value = {
+    drawDrag.value = shallowReactive({
       pointer: event.pointerId,
       startScreen,
       startWorld: resolved.point,
@@ -1042,7 +1042,7 @@ function onPointerDown(event: PointerEvent) {
       shiftKey: event.shiftKey,
       altKey: event.altKey,
       moved: false,
-    }
+    })
     svg.value.setPointerCapture(event.pointerId)
     return
   }
@@ -1092,14 +1092,14 @@ function startTransformHandle(handle: TransformHandle, event: PointerEvent) {
     x: (box.min.x + box.max.x) / 2,
     y: (box.min.y + box.max.y) / 2,
   }
-  transformDrag.value = {
+  transformDrag.value = shallowReactive({
     pointer: event.pointerId,
     handle,
     startWorld,
     center,
     baseShapes,
     basePlot,
-  }
+  })
   svg.value.setPointerCapture(event.pointerId)
 }
 

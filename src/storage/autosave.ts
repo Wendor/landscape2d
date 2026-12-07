@@ -88,7 +88,8 @@ export class Autosave {
         this.update(session, 'saved')
       }
       return true
-    } catch {
+    } catch (error) {
+      console.error('Не удалось подготовить автосохранение проекта.', error)
       this.update(session, 'error')
       return false
     }
@@ -114,8 +115,12 @@ export class Autosave {
         }
         session.revision = revision
         if (!session.pending) this.update(session, 'saved')
-      } catch {
-        if (!session.pending) this.update(session, 'error')
+      } catch (error) {
+        console.error('Не удалось сохранить проект в IndexedDB.', error)
+        if (!session.pending) {
+          session.pending = document
+          this.update(session, 'error')
+        }
       }
     })
     return session.chain
