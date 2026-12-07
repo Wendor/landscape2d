@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { createProject } from '../../src/domain/project'
 import { createObject } from '../../src/domain/scene'
 import { serializeProject } from '../../src/storage/format'
+import { unpackProjectArchive } from '../../src/storage/archive'
 
 test('switches Dark/Light Studio theme and persists the choice across reload', async ({ page }) => {
   await page.goto('/')
@@ -39,9 +40,11 @@ test('quantizes drawn lines strictly to the chosen snap step on canvas', async (
   await expect(drawing.locator('[data-shape-id] polyline')).toHaveCount(1)
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Сохранить в файл' }).click()
-  const saved = JSON.parse(await readFile(await (await downloadPromise).path(), 'utf-8'))
-  const line = saved.shapes[0]
-  expect(line.kind).toBe('line')
+  const rawArchive = await readFile(await (await downloadPromise).path())
+  const unpacked = await unpackProjectArchive(new Uint8Array(rawArchive))
+  if (!unpacked.ok) throw new Error(unpacked.error)
+  const line = unpacked.value.shapes[0]
+  if (line.kind !== 'line') throw new Error('Expected line')
   for (const vertex of line.vertices) {
     expect(Math.abs(vertex.x % 1000)).toBe(0)
     expect(Math.abs(vertex.y % 1000)).toBe(0)
@@ -272,7 +275,7 @@ test('renames the project inline, manages local projects and supports middle-mou
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Сохранить в файл' }).click()
-  expect((await downloadPromise).suggestedFilename()).toBe('Сад у сосен.landplan.json')
+  expect((await downloadPromise).suggestedFilename()).toBe('Сад у сосен.landplan')
 
   const drawing = page.getByLabel('Чертёж участка')
   const originXBefore = Number(await drawing.locator('.origin-point').getAttribute('cx'))
@@ -549,6 +552,25 @@ test('shows recent projects with thumbnails on start screen and organizes topbar
 
   const inspector = page.getByRole('region', { name: 'Свойства выделения' })
   await expect(inspector.getByRole('button', { name: 'Пипетка стиля (I)' })).toHaveCount(0)
+  await expect(optionsBar.getByRole('button', { name: 'По левому краю' })).toHaveCount(0)
+
+  await page.keyboard.press('ControlOrMeta+KeyA')
+  await expect(optionsBar.getByRole('button', { name: 'По левому краю' })).toBeVisible()
+  await expect(optionsBar.getByRole('button', { name: 'По нижнему краю' })).toBeVisible()
+  await expect(optionsBar.getByRole('button', { name: 'Распределить по горизонтали' })).toHaveCount(0)
+  await expect(inspector.getByRole('button', { name: 'По левому краю' })).toHaveCount(0)
+
+  await page.keyboard.press('ControlOrMeta+KeyD')
+  await page.keyboard.press('ControlOrMeta+KeyA')
+  const distributeH = optionsBar.getByRole('button', { name: 'Распределить по горизонтали' })
+  await expect(distributeH).toBeVisible()
+  await expect(optionsBar.getByRole('button', { name: 'Распределить по вертикали' })).toBeVisible()
+  await distributeH.click()
+
+  await page.setViewportSize({ width: 640, height: 800 })
+  await expect(optionsBar.getByRole('button', { name: 'По левому краю' })).toBeVisible()
+  expect((await optionsBar.getByRole('button', { name: 'Распределить по вертикали' }).boundingBox())!.x).toBeLessThan(640)
+  await page.setViewportSize({ width: 1280, height: 800 })
 
   await page.getByRole('button', { name: 'Новый проект', exact: true }).click()
   const startPanel = page.locator('.start-panel')
@@ -565,6 +587,11 @@ test('exits note mode when selecting an object, arranges topbar icons, and suppo
     {
       ...createObject({ id: 'lawn-z', kind: 'rectangle', origin: { x: 1000, y: 1000 }, widthMm: 6000, lengthMm: 5000, angle: 0 }, 'surfaces'),
       name: 'Газон',
+    },
+    {
+      ...createObject({ id: 'house-z', kind: 'rectangle', origin: { x: 8000, y: 10000 }, widthMm: 6000, lengthMm: 5000, angle: 0 }, 'buildings'),
+      family: 'house',
+      name: 'Дом',
     },
   ]
   project.annotations = [
@@ -598,6 +625,17 @@ test('exits note mode when selecting an object, arranges topbar icons, and suppo
   const northX = await page.locator('.canvas-compass .compass-north-text').getAttribute('x')
   expect(Number(northX)).toBeGreaterThan(30)
 
+  await page.getByRole('button', { name: 'Настройка направления севера' }).click()
+  await compassDialog.getByRole('button', { name: 'Утро (9:00)' }).click()
+  await expect(page.locator('.insolation-shadow')).toHaveCount(1)
+  await expect(page.locator('.insolation-ray')).toHaveCount(3)
+
+  await compassDialog.getByRole('button', { name: 'Дуга солнца' }).click()
+  await expect(page.locator('.insolation-arc')).toHaveCount(1)
+
+  await compassDialog.getByRole('button', { name: 'Выкл' }).click()
+  await expect(page.locator('.insolation-layer')).toHaveCount(0)
+
   const zoomBtn = page.getByLabel('Масштаб просмотра')
   await zoomBtn.click()
   const zoomDialog = page.getByRole('dialog', { name: 'Выбор масштаба' })
@@ -608,4 +646,149 @@ test('exits note mode when selecting an object, arranges topbar icons, and suppo
   await zoomDialog.getByLabel('Масштаб в процентах').fill('175')
   await zoomDialog.getByRole('button', { name: 'OK', exact: true }).click()
   await expect(zoomBtn).toHaveText('175 %')
+
+  await zoomBtn.click()
+  const fitSelectionBtn = zoomDialog.getByRole('button', { name: /По выделению/ })
+  await expect(fitSelectionBtn).toBeEnabled()
+  await fitSelectionBtn.click()
+  await expect(zoomBtn).not.toHaveText('175 %')
+
+  await page.keyboard.press('Escape')
+  await zoomBtn.click()
+  await expect(zoomDialog.getByRole('button', { name: /По выделению/ })).toBeDisabled()
+  await page.keyboard.press('Escape')
+
+  await layers.getByRole('button', { name: 'Газон', exact: true }).click()
+  await zoomBtn.click()
+  await zoomDialog.getByRole('button', { name: '100 %', exact: true }).click()
+  await expect(zoomBtn).toHaveText('100 %')
+  await page.keyboard.press('Shift+Digit2')
+  await expect(zoomBtn).not.toHaveText('100 %')
+})
+
+test('checks regulatory setbacks, highlights violations and focuses object on click', async ({ page }) => {
+  const project = createProject(20_000, 30_000)
+  project.shapes = [
+    {
+      ...createObject({ id: 'house-sb', kind: 'rectangle', origin: { x: 1000, y: 10_000 }, widthMm: 6000, lengthMm: 5000, angle: 0 }, 'buildings'),
+      family: 'house',
+      name: 'Жилой дом',
+    },
+    {
+      ...createObject({ id: 'shed-sb', kind: 'rectangle', origin: { x: 8000, y: 2000 }, widthMm: 3000, lengthMm: 2000, angle: 0 }, 'buildings'),
+      family: 'shed',
+      name: 'Хозблок',
+    },
+  ]
+
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'setbacks.landplan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(serializeProject(project)),
+  })
+
+  const optionsBar = page.getByRole('region', { name: 'Параметры инструмента' })
+  await optionsBar.getByRole('checkbox', { name: 'Отступы' }).check()
+
+  await expect(page.locator('.setback-zone-shape')).toHaveCount(3)
+  await expect(page.locator('.setback-violation-ring')).toHaveCount(1)
+  await expect(optionsBar.locator('.setback-badge')).toHaveText('1')
+
+  const violationBtn = page.locator('.setback-violation-item', { hasText: 'Жилой дом' })
+  await expect(violationBtn).toContainText('1 м < 3 м')
+  await violationBtn.click()
+
+  await expect(page.getByRole('heading', { name: 'Свойства объекта' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Свойства выделения' }).getByLabel('Название')).toHaveValue('Жилой дом')
+})
+
+test('stacks label checkboxes vertically and supports dragging and rotating labels directly on canvas', async ({ page }) => {
+  const project = createProject(20_000, 30_000)
+  project.shapes = [
+    {
+      ...createObject({ id: 'house-lbl', kind: 'rectangle', origin: { x: 4000, y: 8000 }, widthMm: 6000, lengthMm: 5000, angle: 0 }, 'buildings'),
+      family: 'house',
+      name: 'Дом',
+      showLabel: true,
+    },
+  ]
+  project.annotations = [
+    { id: 'note-lbl', kind: 'text', text: 'Дом', position: { x: 5000, y: 10_000 }, sizeMm: 4, angle: 0 },
+  ]
+
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'labels-ux.landplan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(serializeProject(project)),
+  })
+
+  const drawing = page.getByLabel('Чертёж участка')
+  await drawing.locator('[data-note-id="note-lbl"] text').click()
+  await expect(page.getByRole('heading', { name: 'Свойства объекта' })).toBeVisible()
+
+  const labelBox = page.getByLabel('Подпись на объекте').boundingBox()
+  const areaBox = page.getByLabel('Площадь на объекте').boundingBox()
+  const dimBox = page.getByLabel('Постоянные размеры сторон').boundingBox()
+  const [b1, b2, b3] = await Promise.all([labelBox, areaBox, dimBox])
+  expect(b2!.y).toBeGreaterThan(b1!.y + 10)
+  expect(b3!.y).toBeGreaterThan(b2!.y + 10)
+
+  const objLabelHit = drawing.locator('[data-object-label-box="true"]')
+  await expect(objLabelHit).toBeVisible()
+  const objBox = (await objLabelHit.boundingBox())!
+  await page.mouse.move(objBox.x + objBox.width / 2, objBox.y + objBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(objBox.x + objBox.width / 2 + 40, objBox.y + objBox.height / 2 - 25, { steps: 5 })
+  await page.mouse.up()
+
+  const labelTransformX = await page.getByLabel('Смещение подписи по X, м').inputValue()
+  expect(Number(labelTransformX.replace(',', '.'))).not.toBe(0)
+
+  const objRotate = drawing.locator('[data-label-rotate="true"]')
+  const rotBox = (await objRotate.boundingBox())!
+  await page.mouse.move(rotBox.x + rotBox.width / 2, rotBox.y + rotBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(rotBox.x + 40, rotBox.y + 30, { steps: 5 })
+  await page.mouse.up()
+
+  const labelAngle = await drawing.locator('.shape-auto-label').getAttribute('transform')
+  expect(labelAngle).toMatch(/^rotate\(/u)
+
+  const notePanel = page.getByRole('region', { name: 'Параметры подписи' })
+  await drawing.locator('[data-note-id="note-lbl"] text').click()
+  await expect(notePanel).toBeVisible()
+  await expect(drawing.locator('.snap-marker')).toHaveCount(0)
+
+  const noteRotate = drawing.locator('[data-note-rotate="true"]')
+  await expect(noteRotate).toBeVisible()
+  await noteRotate.hover()
+  const noteRotBox = (await noteRotate.boundingBox())!
+  await page.mouse.move(noteRotBox.x + noteRotBox.width / 2, noteRotBox.y + noteRotBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(noteRotBox.x + 35, noteRotBox.y + 25, { steps: 5 })
+  await page.mouse.up()
+
+  const notePanelAngle = await notePanel.getByLabel('Угол, °').inputValue()
+  expect(Number(notePanelAngle.replace(',', '.'))).not.toBe(0)
+  await expect(drawing.locator('.snap-marker')).toHaveCount(0)
+
+  await notePanel.getByLabel('Высота, мм').fill('6')
+  await notePanel.getByLabel('Шрифт').selectOption('serif')
+  await notePanel.getByLabel('Жирный').click()
+  const noteText = drawing.locator('[data-note-id="note-lbl"] text')
+  await expect(noteText).toHaveCSS('font-weight', '700')
+  await expect(noteText).toHaveCSS('font-family', /Georgia/u)
+  await expect(notePanel.getByRole('button', { name: 'Применить подпись' })).toHaveCount(0)
+  await expect(notePanel.getByRole('button', { name: 'Добавить точку' })).toHaveCount(0)
+
+  const plotBox = (await drawing.locator('.plot-shape rect').boundingBox())!
+  await page.mouse.click(plotBox.x + plotBox.width - 20, plotBox.y + plotBox.height - 20)
+  await expect(notePanel).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Подпись', exact: true }).click()
+  await page.mouse.click(plotBox.x + 80, plotBox.y + 80)
+  await expect(drawing.locator('.annotation-mark')).toHaveCount(2)
+  await expect(notePanel).toBeVisible()
 })

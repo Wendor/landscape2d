@@ -76,9 +76,9 @@ function origin(axis: 'x' | 'y', event: Event) {
 </script>
 
 <template>
-  <details class="drawing-actions">
+  <details class="inspector-section">
     <summary>Растровая подложка</summary>
-    <div class="drawing-actions">
+    <div class="inspector-section-body">
       <button
         type="button"
         class="toolbar-button"

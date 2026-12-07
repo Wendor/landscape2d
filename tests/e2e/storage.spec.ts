@@ -19,8 +19,10 @@ test('undoes, redoes, restores and imports a project without replacing it on a b
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Сохранить в файл' }).click()
   const download = await pending
-  expect(download.suggestedFilename()).toBe('План участка.landplan.json')
+  expect(download.suggestedFilename()).toBe('План участка.landplan')
   const file = await readFile(await download.path())
+  expect(file[0]).toBe(0x50)
+  expect(file[1]).toBe(0x4b)
 
   await page.getByLabel('Ширина участка').fill('10')
   await page.getByRole('button', { name: 'Применить размеры' }).click()
@@ -31,7 +33,7 @@ test('undoes, redoes, restores and imports a project without replacing it on a b
   await expect(page.getByRole('alert')).toContainText('повреждён')
   await expect(page.getByText('300 м²', { exact: true })).toBeVisible()
   await picker.setInputFiles({
-    name: 'План участка.landplan.json', mimeType: 'application/json', buffer: file,
+    name: 'План участка.landplan', mimeType: 'application/octet-stream', buffer: file,
   })
   await expect(page.getByText('450 м²', { exact: true })).toBeVisible()
 })
@@ -69,5 +71,43 @@ test('keeps unsaved work in memory and allows download after a quota failure', a
   await expect(page.getByText('600 м²', { exact: true })).toBeVisible()
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Сохранить в файл' }).click()
-  expect((await pending).suggestedFilename()).toBe('План участка.landplan.json')
+  expect((await pending).suggestedFilename()).toBe('План участка.landplan')
+})
+
+test('opens compressed .landplan files via global Drag-and-Drop and keeps open project on error', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Создать участок' }).click()
+  await page.getByLabel('Ширина участка').fill('18')
+  await page.getByRole('button', { name: 'Применить размеры' }).click()
+  await expect(page.getByText('540 м²', { exact: true })).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Сохранить в файл' }).click()
+  const archiveBytes = await readFile(await (await downloadPromise).path())
+
+  await page.getByLabel('Ширина участка').fill('12')
+  await page.getByRole('button', { name: 'Применить размеры' }).click()
+  await expect(page.getByText('360 м²', { exact: true })).toBeVisible()
+
+  const badTransfer = await page.evaluateHandle(() => {
+    const dt = new DataTransfer()
+    dt.items.add(new File(['{bad-json'], 'broken.landplan.json', { type: 'application/json' }))
+    return dt
+  })
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer: badTransfer })
+  await expect(page.locator('.file-drop-overlay')).toBeVisible()
+  await page.dispatchEvent('body', 'drop', { dataTransfer: badTransfer })
+  await expect(page.locator('.file-drop-overlay')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toContainText('повреждён')
+  await expect(page.getByText('360 м²', { exact: true })).toBeVisible()
+
+  const validTransfer = await page.evaluateHandle((bytes) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([new Uint8Array(bytes)], 'restored.landplan', { type: 'application/octet-stream' }))
+    return dt
+  }, Array.from(archiveBytes))
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer: validTransfer })
+  await expect(page.locator('.file-drop-overlay')).toBeVisible()
+  await page.dispatchEvent('body', 'drop', { dataTransfer: validTransfer })
+  await expect(page.getByText('540 м²', { exact: true })).toBeVisible()
 })

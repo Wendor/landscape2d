@@ -31,10 +31,10 @@ function run(grid: boolean) {
 <template>
   <details
     v-if="sample && (objects.length === 1 || axis)"
-    class="drawing-actions"
+    class="inspector-section"
   >
     <summary>Рядовая посадка / массив</summary>
-    <div class="drawing-actions">
+    <div class="inspector-section-body">
       <template v-if="axis">
         <p>Образец: {{ sample.name }} · Ось: {{ axis.name }}</p>
         <label class="field">Способ размещения<select v-model="mode"><option value="count">По количеству</option><option value="spacing">По шагу</option></select></label>

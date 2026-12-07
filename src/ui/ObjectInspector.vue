@@ -6,7 +6,6 @@ import type { Layer, LayerId, ObjectFamily, ObjectLabelOptions, SceneObject, Sha
 import type { Point } from '../domain/shapes'
 import { parseLength } from '../domain/units'
 import { selectionBounds } from '../editor/selection'
-import type { AlignKind, DistributeKind } from '../editor/layout'
 import { shapeBounds, shapeMetrics } from '../geometry/primitives'
 import { canUnionShapes } from '../geometry/booleanOps'
 import { formatMeasurement, formatMetres } from '../domain/units'
@@ -16,7 +15,12 @@ import ArrayPanel from './ArrayPanel.vue'
 import { contourIssue } from '../geometry/primitives'
 import ObjectLabelsForm from './ObjectLabelsForm.vue'
 
-const props = defineProps<{ objects: SceneObject[]; layers: Layer[]; notesWritable: boolean }>()
+const props = defineProps<{
+  objects: SceneObject[]
+  layers: Layer[]
+  notesWritable: boolean
+  liveLabelPreview?: { id: string; offset: Point; angle: number }
+}>()
 const emit = defineEmits<{
   update: [attributes: Partial<Pick<SceneObject, 'name' | 'layerId'> & ObjectLabelOptions>, style?: Partial<ShapeStyle>]
   transform: [delta: Point, angle: number]
@@ -29,8 +33,6 @@ const emit = defineEmits<{
   array: [objects: SceneObject[]]
   splitByShape: []
   offset: [distanceMm: number]
-  align: [kind: AlignKind]
-  distribute: [kind: DistributeKind]
 }>()
 
 function toggleSmooth() {
@@ -218,90 +220,6 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
         >
           Пересечение фигур
         </button>
-      </div>
-      <div
-        v-if="objects.length >= 2"
-        class="drawing-actions"
-      >
-        <div
-          class="align-grid"
-          role="group"
-          aria-label="Выравнивание объектов"
-        >
-          <button
-            type="button"
-            class="toolbar-button compact"
-            aria-label="По левому краю"
-            title="По левому краю"
-            @click="emit('align', 'left')"
-          >
-            ⫷
-          </button>
-          <button
-            type="button"
-            class="toolbar-button compact"
-            aria-label="По центру по горизонтали"
-            title="По центру по горизонтали"
-            @click="emit('align', 'centerX')"
-          >
-            ⫿
-          </button>
-          <button
-            type="button"
-            class="toolbar-button compact"
-            aria-label="По правому краю"
-            title="По правому краю"
-            @click="emit('align', 'right')"
-          >
-            ⫸
-          </button>
-          <button
-            type="button"
-            class="toolbar-button compact"
-            aria-label="По верхнему краю"
-            title="По верхнему краю"
-            @click="emit('align', 'top')"
-          >
-            ⫯
-          </button>
-          <button
-            type="button"
-            class="toolbar-button compact"
-            aria-label="По центру по вертикали"
-            title="По центру по вертикали"
-            @click="emit('align', 'centerY')"
-          >
-            ⫰
-          </button>
-          <button
-            type="button"
-            class="toolbar-button compact"
-            aria-label="По нижнему краю"
-            title="По нижнему краю"
-            @click="emit('align', 'bottom')"
-          >
-            ⫱
-          </button>
-        </div>
-        <div
-          v-if="objects.length >= 3"
-          class="inline-actions"
-        >
-          <button
-            type="button"
-            class="toolbar-button compact"
-            @click="emit('distribute', 'horizontal')"
-          >
-            Распределить ↔
-          </button>
-          <button
-            type="button"
-            class="toolbar-button compact"
-            @click="emit('distribute', 'vertical')"
-          >
-            Распределить ↕
-          </button>
-        </div>
       </div>
     </div>
     <details
@@ -575,6 +493,7 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
       :key="unique.id"
       :object="unique"
       :writable="notesWritable"
+      :live-preview="liveLabelPreview?.id === unique.id ? liveLabelPreview : undefined"
       @update="emit('update', $event)"
     />
     <ArrayPanel

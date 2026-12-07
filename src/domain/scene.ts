@@ -1,3 +1,4 @@
+import type { TextFontFamily } from './annotations'
 import type { ProjectDocument } from './project'
 import type { Point, Shape } from './shapes'
 import { shapeBounds } from '../geometry/primitives'
@@ -53,6 +54,16 @@ export interface PlantStyle {
 export const fixtureSymbols = ['car', 'gate', 'wicket', 'gazebo', 'pool', 'bbq', 'swing', 'greenhouse', 'bed', 'steps', 'well', 'light', 'sprinkler'] as const
 export type FixtureSymbol = typeof fixtureSymbols[number]
 
+export interface ObjectLabelLayout {
+  sizeMm: number
+  offset?: Point
+  angle?: number
+  color?: string
+  fontFamily?: TextFontFamily
+  bold?: boolean
+  italic?: boolean
+}
+
 export interface Appearance {
   symbol?: FixtureSymbol
   family: ObjectFamily
@@ -61,7 +72,7 @@ export interface Appearance {
   showLabel?: boolean
   showArea?: boolean
   showDimensions?: boolean
-  labelLayout?: { sizeMm: number; offset?: Point }
+  labelLayout?: ObjectLabelLayout
   visible?: boolean
   locked?: boolean
   groupId?: string

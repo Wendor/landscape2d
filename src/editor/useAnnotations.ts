@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
-import type { Annotation, AnnotationDragPart, DimensionAnchor } from '../domain/annotations'
+import type { Annotation, AnnotationDragPart, DimensionAnchor, TextFontFamily, TextNote } from '../domain/annotations'
 import { isAnnotationEditable, shiftAnnotation, visibleAnnotations } from '../domain/annotations'
 import type { ProjectDocument } from '../domain/project'
 import type { Point } from '../domain/shapes'
@@ -51,6 +51,22 @@ export function useAnnotations(getProject: () => ProjectDocument | undefined, ap
 
   function point(value: DimensionAnchor) {
     if (!mode.value || !writable.value) return
+    if (mode.value === 'text' && !existing.value) {
+      const project = getProject()
+      if (!project) return
+      const created: TextNote = {
+        id: crypto.randomUUID(),
+        kind: 'text',
+        text: 'Подпись',
+        position: value.point,
+        sizeMm: 3.2,
+        angle: 0,
+        ...(leader.value ? { leader: { x: value.point.x - 1500, y: value.point.y - 1000 } } : {}),
+      }
+      apply({ ...project, annotations: [...project.annotations, created] })
+      start('text', created)
+      return
+    }
     const entries = [...points.value]
     const paired = mode.value === 'dimension' || leader.value
     const index = paired && nextPoint.value === 1 && entries[0] ? 1 : 0
@@ -91,6 +107,63 @@ export function useAnnotations(getProject: () => ProjectDocument | undefined, ap
       annotations: project.annotations.map((entry) => entry.id === id ? updated : entry),
     })
     if (existing.value?.id === id) start(updated.kind, updated)
+  }
+
+  function rotateAnnotation(id: string, angle: number) {
+    const project = getProject()
+    if (!project || !writable.value || !Number.isFinite(angle)) return
+    const current = project.annotations.find((item) => item.id === id)
+    if (!current || current.kind !== 'text' || !isAnnotationEditable(project, current)) return
+    const normalized = Math.round(((angle % 360) + 360) % 360 * 10) / 10
+    if (normalized === current.angle) return
+    const updated: Annotation = { ...current, angle: normalized }
+    apply({
+      ...project,
+      annotations: project.annotations.map((entry) => entry.id === id ? updated : entry),
+    })
+    if (existing.value?.id === id) start(updated.kind, updated)
+  }
+
+  function updateTextNote(
+    id: string,
+    patch: Partial<Omit<TextNote, 'id' | 'kind' | 'leader' | 'color' | 'fontFamily'>> & {
+      leader?: Point | null
+      color?: string | null
+      fontFamily?: TextFontFamily | null
+    },
+  ) {
+    const project = getProject()
+    if (!project || !writable.value) return
+    const current = project.annotations.find((item) => item.id === id)
+    if (!current || current.kind !== 'text' || !isAnnotationEditable(project, current)) return
+    const {
+      leader: nextLeader,
+      color: nextColor,
+      fontFamily: nextFontFamily,
+      bold: nextBold,
+      italic: nextItalic,
+      ...restPatch
+    } = patch
+    const next: TextNote = { ...current, ...restPatch }
+    if (nextLeader === null) delete next.leader
+    else if (nextLeader !== undefined) next.leader = nextLeader
+    if (nextColor === null || nextColor === '') delete next.color
+    else if (nextColor !== undefined) next.color = nextColor
+    if (nextFontFamily === null || nextFontFamily === 'sans') delete next.fontFamily
+    else if (nextFontFamily !== undefined) next.fontFamily = nextFontFamily
+    if (nextBold === false) delete next.bold
+    else if (nextBold !== undefined) next.bold = nextBold
+    if (nextItalic === false) delete next.italic
+    else if (nextItalic !== undefined) next.italic = nextItalic
+    apply({
+      ...project,
+      annotations: project.annotations.map((entry) => entry.id === id ? next : entry),
+    })
+    if (existing.value?.id === id) {
+      existing.value = next
+      leader.value = !!next.leader
+      points.value = [{ point: next.position }, ...(next.leader ? [{ point: next.leader }] : [])]
+    }
   }
 
   function toggleAnnotation(id: string, property: 'visible' | 'locked') {
@@ -145,6 +218,7 @@ export function useAnnotations(getProject: () => ProjectDocument | undefined, ap
 
   return {
     mode, existing, points, nextPoint, leader, visible, writable,
-    stop, start, select, point, applyNote, moveAnnotation, toggleAnnotation, setAnnotationGroup, remove,
+    stop, start, select, point, applyNote, moveAnnotation, rotateAnnotation, updateTextNote,
+    toggleAnnotation, setAnnotationGroup, remove,
   }
 }

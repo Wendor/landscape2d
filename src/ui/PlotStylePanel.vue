@@ -30,11 +30,11 @@ function updateStrokeMm(event: Event) {
 
 <template>
   <details
-    class="plot-style-section"
+    class="inspector-section"
     open
   >
     <summary>Оформление участка</summary>
-    <div class="drawing-actions">
+    <div class="inspector-section-body">
       <label class="view-option">
         <input
           type="checkbox"

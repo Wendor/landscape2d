@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { hatches, ink, pathData, printDash } from '../print/scene'
 import type { PaperMark } from '../print/scene'
+import { labelFontStack } from '../render/annotationLayout'
 import PathOutlineMask from './PathOutlineMask.vue'
 
 const props = defineProps<{ mark: PaperMark; overflow?: boolean }>()
@@ -27,6 +28,9 @@ const stripes = computed(() => props.mark.kind === 'path' && !props.overflow ? h
     :x="mark.position.x"
     :y="mark.position.y"
     :font-size="mark.size"
+    :font-family="mark.fontFamily ? labelFontStack(mark.fontFamily) : undefined"
+    :font-weight="mark.bold ? 700 : undefined"
+    :font-style="mark.italic ? 'italic' : undefined"
     :fill="overflow ? '#b13d31' : mark.color ?? ink"
     :transform="mark.angle ? `rotate(${-mark.angle} ${mark.position.x} ${mark.position.y})` : undefined"
   >

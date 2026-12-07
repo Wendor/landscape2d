@@ -1,7 +1,7 @@
 import type { ViewPreset } from '../domain/views'
 import type { RasterBackdrop } from '../domain/backdrop'
 import { validatePlotSize } from '../domain/project'
-import type { PlotStyle, ProjectDocument } from '../domain/project'
+import type { PlotStyle, ProjectDocument, SetbackSettings } from '../domain/project'
 import type { Annotation, DimensionAnchor } from '../domain/annotations'
 import { refreshAnchors } from '../domain/annotations'
 import { defaultPrintSettings } from '../domain/printSettings'
@@ -181,15 +181,34 @@ function readAnnotations(entries: unknown, ids: Set<string>, groupIds: ReadonlyS
     } else if (item.kind === 'text') {
       const position = readPoint(item.position)
       const leader = readPoint(item.leader)
+      const textStyle = readTextTypography(item)
       if (!position || typeof item.text !== 'string' || !isFiniteNumber(item.sizeMm)
-        || item.sizeMm <= 0 || !isFiniteNumber(item.angle) || (item.leader !== undefined && !leader)) return
+        || item.sizeMm <= 0 || !isFiniteNumber(item.angle) || (item.leader !== undefined && !leader) || !textStyle) return
       annotations.push({
         id: item.id, kind: item.kind, text: item.text, position, sizeMm: item.sizeMm, angle: item.angle,
-        ...(leader ? { leader } : {}), ...meta,
+        ...(leader ? { leader } : {}), ...textStyle, ...meta,
       })
     } else return
   }
   return annotations
+}
+
+function isTextFontFamily(value: unknown): value is 'sans' | 'serif' | 'mono' {
+  return value === 'sans' || value === 'serif' || value === 'mono'
+}
+
+function readTextTypography(source: Record<string, unknown>) {
+  const { color, fontFamily, bold, italic } = source
+  if (color !== undefined && (typeof color !== 'string' || !/^#[0-9a-f]{6}$/iu.test(color))) return
+  if (fontFamily !== undefined && !isTextFontFamily(fontFamily)) return
+  if (bold !== undefined && typeof bold !== 'boolean') return
+  if (italic !== undefined && typeof italic !== 'boolean') return
+  return {
+    ...(color ? { color } : {}),
+    ...(fontFamily && fontFamily !== 'sans' ? { fontFamily } : {}),
+    ...(bold ? { bold: true } : {}),
+    ...(italic ? { italic: true } : {}),
+  }
 }
 
 function isLayer(value: unknown): value is LayerId {
@@ -255,6 +274,17 @@ function readBackdrop(value: unknown): RasterBackdrop | undefined {
   return { dataUrl, widthPx, heightPx, origin, mmPerPixel, angle, opacity, visible, locked }
 }
 
+function readSetbacks(value: unknown): SetbackSettings | undefined {
+  if (!isRecord(value)) return
+  const { enabled, houseMm, outbuildingMm, treeMm, shrubMm } = value
+  if (typeof enabled !== 'boolean'
+    || !isFiniteNumber(houseMm) || houseMm < 0
+    || !isFiniteNumber(outbuildingMm) || outbuildingMm < 0
+    || !isFiniteNumber(treeMm) || treeMm < 0
+    || !isFiniteNumber(shrubMm) || shrubMm < 0) return
+  return { enabled, houseMm, outbuildingMm, treeMm, shrubMm }
+}
+
 export function validateProject(value: unknown): Result<ProjectDocument> {
   if (!isRecord(value)) return { ok: false, error: 'Файл не содержит проект участка.' }
   const legacy = value.schemaVersion === 1
@@ -311,8 +341,15 @@ export function validateProject(value: unknown): Result<ProjectDocument> {
       if (labelLayout !== undefined) {
         if (!isRecord(labelLayout) || !isFiniteNumber(labelLayout.sizeMm) || labelLayout.sizeMm <= 0) return
         const offset = readPoint(labelLayout.offset)
-        if (labelLayout.offset !== undefined && !offset) return
-        object.labelLayout = { sizeMm: labelLayout.sizeMm, ...(offset ? { offset } : {}) }
+        const textStyle = readTextTypography(labelLayout)
+        if ((labelLayout.offset !== undefined && !offset) || !textStyle) return
+        if (labelLayout.angle !== undefined && !isFiniteNumber(labelLayout.angle)) return
+        object.labelLayout = {
+          sizeMm: labelLayout.sizeMm,
+          ...(offset ? { offset } : {}),
+          ...(labelLayout.angle !== undefined && labelLayout.angle !== 0 ? { angle: labelLayout.angle } : {}),
+          ...textStyle,
+        }
       }
       if (family === 'path') {
         if (shape.kind !== 'line' || !isFiniteNumber(pathWidthMm) || pathWidthMm <= 0) return
@@ -345,6 +382,8 @@ export function validateProject(value: unknown): Result<ProjectDocument> {
   if (value.plotStyle !== undefined && !plotStyle) return { ok: false, error: 'Оформление участка недопустимо.' }
   const backdrop = value.backdrop === undefined ? undefined : readBackdrop(value.backdrop)
   if (value.backdrop !== undefined && !backdrop) return { ok: false, error: 'Параметры растровой подложки недопустимы.' }
+  const setbacks = value.setbacks === undefined ? undefined : readSetbacks(value.setbacks)
+  if (value.setbacks !== undefined && !setbacks) return { ok: false, error: 'Параметры контроля отступов недопустимы.' }
   let viewPresets: ViewPreset[] | undefined
   if (value.viewPresets !== undefined) {
     if (!Array.isArray(value.viewPresets)) return { ok: false, error: 'Пресеты видов недопустимы.' }
@@ -359,7 +398,7 @@ export function validateProject(value: unknown): Result<ProjectDocument> {
     }
     viewPresets = value.viewPresets as ViewPreset[]
   }
-  return { ok: true, value: refreshAnchors({ ...(viewPresets ? { viewPresets } : {}), ...(backdrop ? { backdrop } : {}), schemaVersion: 4, id, title, units, printSettings, plot,
+  return { ok: true, value: refreshAnchors({ ...(viewPresets ? { viewPresets } : {}), ...(backdrop ? { backdrop } : {}), ...(setbacks ? { setbacks } : {}), schemaVersion: 4, id, title, units, printSettings, plot,
     ...(plotStyle ? { plotStyle } : {}), shapes, layers, groups, samples, annotations }) }
 }
 

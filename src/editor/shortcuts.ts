@@ -60,6 +60,7 @@ export const shortcutGroups: readonly ShortcutGroup[] = [
       { keys: 'СКМ + перетаскивание', description: 'Переместить вид средней кнопкой мыши' },
       { keys: 'Колесо / щипок', description: 'Масштабировать вокруг курсора' },
       { keys: 'Ctrl+0', description: 'Показать весь участок' },
+      { keys: 'Shift+2', description: 'Приблизить к выделенному' },
       { keys: '+ / −', description: 'Увеличить или уменьшить масштаб' },
       { keys: 'Alt (удержать)', description: 'Отключить привязку / рисовать от центра' },
       { keys: 'Shift (удержать)', description: 'Углы 0°/45°/90°, квадрат/круг, ось переноса' },

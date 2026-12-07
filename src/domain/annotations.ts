@@ -21,6 +21,8 @@ export interface Dimension {
   groupId?: string
 }
 
+export type TextFontFamily = 'sans' | 'serif' | 'mono'
+
 export interface TextNote {
   kind: 'text'
   id: string
@@ -29,6 +31,10 @@ export interface TextNote {
   sizeMm: number
   angle: number
   leader?: Point
+  color?: string
+  fontFamily?: TextFontFamily
+  bold?: boolean
+  italic?: boolean
   visible?: boolean
   locked?: boolean
   groupId?: string

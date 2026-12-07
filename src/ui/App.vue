@@ -7,11 +7,13 @@ import { useTopology } from '../editor/useTopology'
 import { useSelection } from '../editor/useSelection'
 import { cloneObject } from '../editor/selection'
 import { catalog, placeSample, saveSample } from '../catalog/catalog'
-import { createProject, darkPlotStyle, defaultPlotStyle, resizePlot, setPlot } from '../domain/project'
+import { createProject, darkPlotStyle, defaultPlotStyle, defaultSetbackSettings, resizePlot, setPlot } from '../domain/project'
 import type { Annotation } from '../domain/annotations'
 import { notesLayerVisible } from '../domain/annotations'
 import { useAnnotations } from '../editor/useAnnotations'
-import type { PlotStyle, ProjectDocument } from '../domain/project'
+import type { PlotStyle, ProjectDocument, SetbackSettings } from '../domain/project'
+import type { InsolationMode } from '../domain/insolation'
+import { evaluateSetbacks } from '../geometry/setbacks'
 import type { DrawingTool, Line, Point, Polygon, Rectangle } from '../domain/shapes'
 import type { Bounds } from '../geometry/primitives'
 import {
@@ -28,7 +30,7 @@ import { commit, redo, startHistory, undo } from '../editor/history'
 import type { ProjectHistory } from '../editor/history'
 import { Autosave } from '../storage/autosave'
 import type { SaveStatus } from '../storage/autosave'
-import { readProject, serializeProject } from '../storage/format'
+import { packProjectArchive, unpackProjectArchive } from '../storage/archive'
 import { ProjectStore } from '../storage/indexedDb'
 import type { SavedProject } from '../storage/indexedDb'
 import type { SharedSeamEntry } from '../geometry/topology'
@@ -144,6 +146,11 @@ const measureMode = ref(false)
 const measurePoints = shallowRef<Point[]>([])
 const cursorWorld = ref<Point>()
 const eyedropperActive = ref(false)
+const insolationMode = ref<InsolationMode>('off')
+const setbackSettings = computed<SetbackSettings>(() => project.value?.setbacks ?? defaultSetbackSettings)
+const setbackEvaluation = computed(() => project.value
+  ? evaluateSetbacks(project.value)
+  : { enabled: false, zones: [], violations: [] })
 const quickInput = ref('')
 const canvasRef = ref<InstanceType<typeof PlotCanvas>>()
 const editingTitle = ref(false)
@@ -206,6 +213,10 @@ const placementError = ref('')
 const editingPlot = ref(false)
 const selectedVertex = ref<string>()
 const draftSelection = ref<number>()
+const liveLabelPreview = ref<
+  | { kind: 'note'; id: string; position: Point; angle: number }
+  | { kind: 'object'; id: string; offset: Point; angle: number }
+>()
 const drawingError = ref('')
 const rejectedEdit = shallowRef<Point[]>()
 const draftPoints = computed(() => rejectedEdit.value ?? draft.value)
@@ -285,6 +296,8 @@ const workspaceStyle = computed(() => project.value ? { '--dock-width': `${dockW
 
 const fileInput = ref<HTMLInputElement>()
 const openError = ref('')
+const fileDropActive = ref(false)
+let fileDragDepth = 0
 const saveStatus = ref<SaveStatus>('saving')
 const saveLabels: Record<SaveStatus, string> = {
   saving: 'Сохраняется',
@@ -337,6 +350,47 @@ async function refreshProjects() {
   }
 }
 
+function isExternalFileDrag(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types ? Array.from(event.dataTransfer.types) : []
+  return types.includes('Files') && !types.includes('application/x-landplan-sample')
+}
+
+function resetFileDrop() {
+  fileDragDepth = 0
+  fileDropActive.value = false
+}
+
+function onWindowDragEnter(event: DragEvent) {
+  if (!isExternalFileDrag(event)) return
+  event.preventDefault()
+  fileDragDepth += 1
+  fileDropActive.value = true
+}
+
+function onWindowDragOver(event: DragEvent) {
+  if (!isExternalFileDrag(event)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  fileDropActive.value = true
+}
+
+function onWindowDragLeave() {
+  if (!fileDropActive.value) return
+  fileDragDepth = Math.max(0, fileDragDepth - 1)
+  if (fileDragDepth === 0) fileDropActive.value = false
+}
+
+function onWindowDrop(event: DragEvent) {
+  if (!isExternalFileDrag(event)) {
+    resetFileDrop()
+    return
+  }
+  event.preventDefault()
+  resetFileDrop()
+  const file = event.dataTransfer?.files?.[0]
+  if (file) void openProjectFile(file)
+}
+
 onMounted(async () => {
   document.addEventListener('visibilitychange', flushWhenHidden)
   window.addEventListener('keydown', onKeyDown)
@@ -344,6 +398,11 @@ onMounted(async () => {
   window.addEventListener('pointermove', onPanelResizeMove)
   window.addEventListener('pointerup', stopPanelResize)
   window.addEventListener('pointercancel', stopPanelResize)
+  window.addEventListener('dragenter', onWindowDragEnter)
+  window.addEventListener('dragover', onWindowDragOver)
+  window.addEventListener('dragleave', onWindowDragLeave)
+  window.addEventListener('drop', onWindowDrop)
+  window.addEventListener('blur', resetFileDrop)
   stopPwaUpdate = setupPwaUpdate(() => { updateReady.value = true })
   await refreshProjects()
 })
@@ -355,6 +414,11 @@ onUnmounted(() => {
   window.removeEventListener('pointermove', onPanelResizeMove)
   window.removeEventListener('pointerup', stopPanelResize)
   window.removeEventListener('pointercancel', stopPanelResize)
+  window.removeEventListener('dragenter', onWindowDragEnter)
+  window.removeEventListener('dragover', onWindowDragOver)
+  window.removeEventListener('dragleave', onWindowDragLeave)
+  window.removeEventListener('drop', onWindowDrop)
+  window.removeEventListener('blur', resetFileDrop)
   stopPwaUpdate?.()
   clearTimeout(toastTimer)
   autosave.close()
@@ -801,6 +865,35 @@ function offsetPlotCommand(sign: 1 | -1) {
   showToast('Построен отступ от границы участка')
 }
 
+function toggleSetbacks(enabled = !setbackSettings.value.enabled) {
+  const current = project.value
+  if (!current) return
+  applyDocument({ ...current, setbacks: { ...setbackSettings.value, enabled } })
+}
+
+function updateSetbackDistance(field: 'houseMm' | 'outbuildingMm' | 'treeMm' | 'shrubMm', raw: string) {
+  const current = project.value
+  if (!current) return
+  const metres = Number(raw.trim().replace(',', '.'))
+  if (!Number.isFinite(metres) || metres < 0) return
+  applyDocument({
+    ...current,
+    setbacks: { ...setbackSettings.value, [field]: Math.round(metres * 1000) },
+  })
+}
+
+function formatMetreInput(mm: number): string {
+  return String(mm / 1000).replace('.', ',')
+}
+
+async function focusSetbackViolation(objectId: string) {
+  stopDrawing()
+  plotSelected.value = false
+  scene.select(objectId, false, true)
+  await nextTick()
+  canvasRef.value?.fitSelection()
+}
+
 function rectifySelection() {
   const current = project.value
   if (!current || !selected.value.length) return
@@ -841,6 +934,24 @@ function resetPlotStyle() {
   const { plotStyle: _removed, ...rest } = current
   void _removed
   applyDocument(rest)
+}
+
+function updateObjectLabel(id: string, labelLayout: NonNullable<SceneObject['labelLayout']>) {
+  const current = project.value
+  if (!current) return
+  const cleaned: NonNullable<SceneObject['labelLayout']> = {
+    sizeMm: labelLayout.sizeMm,
+    ...(labelLayout.offset ? { offset: labelLayout.offset } : {}),
+    ...(labelLayout.angle ? { angle: labelLayout.angle } : {}),
+    ...(labelLayout.color ? { color: labelLayout.color } : {}),
+    ...(labelLayout.fontFamily && labelLayout.fontFamily !== 'sans' ? { fontFamily: labelLayout.fontFamily } : {}),
+    ...(labelLayout.bold ? { bold: true } : {}),
+    ...(labelLayout.italic ? { italic: true } : {}),
+  }
+  applyDocument({
+    ...current,
+    shapes: current.shapes.map((shape) => shape.id === id ? { ...shape, labelLayout: cleaned } : shape),
+  })
 }
 
 function rotateNorth(angle: number) {
@@ -1160,7 +1271,7 @@ function onKeyDown(event: KeyboardEvent) {
     }
     if (code === 'KeyS' && project.value) {
       event.preventDefault()
-      downloadProject()
+      void downloadProject()
       showToast('Файл проекта сохранён')
       return
     }
@@ -1237,6 +1348,12 @@ function onKeyDown(event: KeyboardEvent) {
   }
 
   if (inInput) return
+
+  if (event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && event.code === 'Digit2' && project.value) {
+    event.preventDefault()
+    canvasRef.value?.fitSelection()
+    return
+  }
 
   if (event.key === '?' || (event.code === 'Slash' && event.shiftKey)) {
     event.preventDefault()
@@ -1514,28 +1631,43 @@ function closePrint() {
   }
 }
 
+async function openProjectFile(file: File) {
+  const attempt = ++openAttempt
+  try {
+    const buffer = await file.arrayBuffer()
+    const parsed = await unpackProjectArchive(new Uint8Array(buffer))
+    if (attempt !== openAttempt) return
+    if (parsed.ok) {
+      openError.value = ''
+      activate(parsed.value)
+    } else {
+      openError.value = parsed.error
+      if (project.value) showToast(parsed.error)
+    }
+  } catch {
+    if (attempt === openAttempt) {
+      const msg = 'Не удалось прочитать файл проекта.'
+      openError.value = msg
+      if (project.value) showToast(msg)
+    }
+  }
+}
+
 async function openFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  const attempt = ++openAttempt
-  try {
-    const parsed = readProject(await file.text())
-    if (attempt !== openAttempt) return
-    if (parsed.ok) activate(parsed.value)
-    else openError.value = parsed.error
-  } catch {
-    if (attempt === openAttempt) openError.value = 'Не удалось прочитать файл проекта.'
-  }
+  await openProjectFile(file)
 }
 
-function downloadProject() {
+async function downloadProject() {
   const current = project.value
   if (!current) return
-  const url = URL.createObjectURL(new Blob([serializeProject(current)], { type: 'application/json' }))
+  const archive = await packProjectArchive(current)
+  const url = URL.createObjectURL(new Blob([archive.slice()], { type: 'application/octet-stream' }))
   const link = document.createElement('a')
-  link.download = `${current.title.replace(/[\\/:*?"<>|]/gu, '_') || 'План участка'}.landplan.json`
+  link.download = `${current.title.replace(/[\\/:*?"<>|]/gu, '_') || 'План участка'}.landplan`
   link.href = url
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -1706,7 +1838,7 @@ function makeCopy() {
           class="toolbar-button icon-button"
           type="button"
           aria-label="Сохранить в файл"
-          :title="`Сохранить в файл (${formatShortcut('Ctrl+S')})`"
+          :title="`Сохранить в файл (.landplan, ${formatShortcut('Ctrl+S')})`"
           @click="downloadProject"
         >
           <svg
@@ -1733,7 +1865,7 @@ function makeCopy() {
         class="toolbar-button icon-button"
         type="button"
         aria-label="Открыть файл"
-        title="Открыть файл (.landplan.json)"
+        title="Открыть файл (.landplan, .landplan.json, .gz)"
         @click="fileInput?.click()"
       >
         <svg
@@ -1950,7 +2082,7 @@ function makeCopy() {
       <input
         ref="fileInput"
         type="file"
-        accept=".landplan.json,application/json"
+        accept=".landplan,.landplan.json,.json,.gz,application/json,application/gzip"
         hidden
         @change="openFile"
       >
@@ -2392,6 +2524,284 @@ function makeCopy() {
               />
             </svg>
           </button>
+          <template v-if="selected.length >= 2">
+            <span
+              class="options-divider"
+              aria-hidden="true"
+            />
+            <div
+              class="options-align-group"
+              role="group"
+              aria-label="Выравнивание и распределение"
+            >
+              <button
+                type="button"
+                class="toolbar-button icon-button compact-icon"
+                aria-label="По левому краю"
+                title="По левому краю"
+                @click="scene.align('left')"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2.5 2v12"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                  <rect
+                    x="4.5"
+                    y="3.5"
+                    width="9"
+                    height="3.2"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="4.5"
+                    y="9.3"
+                    width="5.5"
+                    height="3.2"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="toolbar-button icon-button compact-icon"
+                aria-label="По центру по горизонтали"
+                title="По центру по горизонтали"
+                @click="scene.align('centerX')"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M8 2v12"
+                    stroke="currentColor"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  />
+                  <rect
+                    x="3"
+                    y="3.5"
+                    width="10"
+                    height="3.2"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="4.8"
+                    y="9.3"
+                    width="6.4"
+                    height="3.2"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="toolbar-button icon-button compact-icon"
+                aria-label="По правому краю"
+                title="По правому краю"
+                @click="scene.align('right')"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M13.5 2v12"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                  <rect
+                    x="2.5"
+                    y="3.5"
+                    width="9"
+                    height="3.2"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="6"
+                    y="9.3"
+                    width="5.5"
+                    height="3.2"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="toolbar-button icon-button compact-icon"
+                aria-label="По верхнему краю"
+                title="По верхнему краю"
+                @click="scene.align('top')"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 2.5h12"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                  <rect
+                    x="3.5"
+                    y="4.5"
+                    width="3.2"
+                    height="9"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="9.3"
+                    y="4.5"
+                    width="3.2"
+                    height="5.5"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="toolbar-button icon-button compact-icon"
+                aria-label="По центру по вертикали"
+                title="По центру по вертикали"
+                @click="scene.align('centerY')"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 8h12"
+                    stroke="currentColor"
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  />
+                  <rect
+                    x="3.5"
+                    y="3"
+                    width="3.2"
+                    height="10"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="9.3"
+                    y="4.8"
+                    width="3.2"
+                    height="6.4"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="toolbar-button icon-button compact-icon"
+                aria-label="По нижнему краю"
+                title="По нижнему краю"
+                @click="scene.align('bottom')"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 13.5h12"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                  <rect
+                    x="3.5"
+                    y="2.5"
+                    width="3.2"
+                    height="9"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="9.3"
+                    y="6"
+                    width="3.2"
+                    height="5.5"
+                    rx="0.7"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+              <template v-if="selected.length >= 3">
+                <button
+                  type="button"
+                  class="toolbar-button icon-button compact-icon"
+                  aria-label="Распределить по горизонтали"
+                  title="Распределить по горизонтали"
+                  @click="scene.distribute('horizontal')"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2.5 2v12M13.5 2v12"
+                      stroke="currentColor"
+                      stroke-width="1.3"
+                      stroke-linecap="round"
+                    />
+                    <rect
+                      x="6.4"
+                      y="4"
+                      width="3.2"
+                      height="8"
+                      rx="0.7"
+                      fill="currentColor"
+                    />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="toolbar-button icon-button compact-icon"
+                  aria-label="Распределить по вертикали"
+                  title="Распределить по вертикали"
+                  @click="scene.distribute('vertical')"
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2 2.5h12M2 13.5h12"
+                      stroke="currentColor"
+                      stroke-width="1.3"
+                      stroke-linecap="round"
+                    />
+                    <rect
+                      x="4"
+                      y="6.4"
+                      width="8"
+                      height="3.2"
+                      rx="0.7"
+                      fill="currentColor"
+                    />
+                  </svg>
+                </button>
+              </template>
+            </div>
+          </template>
           <template v-if="selected.length === 1">
             <span
               class="options-divider"
@@ -2590,6 +3000,18 @@ function makeCopy() {
       <label
         v-if="project"
         class="view-option"
+        title="Контроль нормативных отступов от границ участка (СП 53.13330)"
+      ><input
+        :checked="setbackSettings.enabled"
+        type="checkbox"
+        @change="toggleSetbacks(($event.target as HTMLInputElement).checked)"
+      > Отступы<span
+        v-if="setbackEvaluation.enabled && setbackEvaluation.violations.length"
+        class="setback-badge"
+      >{{ setbackEvaluation.violations.length }}</span></label>
+      <label
+        v-if="project"
+        class="view-option"
       ><input
         v-model="showTransformControls"
         type="checkbox"
@@ -2709,6 +3131,11 @@ function makeCopy() {
       :measure-points="measurePoints"
       :user-guides="userGuides"
       :show-edge-lengths="showEdgeLengths"
+      :active-note-id="activeNote?.id"
+      :insolation-mode="insolationMode"
+      :setback-zones="setbackEvaluation.zones"
+      :violating-ids="setbackEvaluation.violations.map((item) => item.objectId)"
+      @set-insolation="insolationMode = $event"
       @measure-point="measurePoints = [...measurePoints, $event]"
       @add-guide="addGuide"
       @move-guide="moveGuide"
@@ -2721,7 +3148,11 @@ function makeCopy() {
       @placement="addSample"
       @annotation-point="notes.point"
       @annotation-select="openNote"
+      @annotation-cancel="notes.stop(); liveLabelPreview = undefined"
+      @label-preview="liveLabelPreview = $event"
       @move-annotation="notes.moveAnnotation"
+      @rotate-annotation="notes.rotateAnnotation"
+      @update-object-label="updateObjectLabel"
       @bend="previewBend"
       @cancel-bend="geometryPreview = undefined"
       @round-corner="previewRoundCorner"
@@ -2931,12 +3362,14 @@ function makeCopy() {
             :points="notePoints"
             :next-point="nextNotePoint"
             :leader="noteLeader"
+            :live-preview="liveLabelPreview?.kind === 'note' && liveLabelPreview.id === activeNote?.id ? liveLabelPreview : undefined"
             @choose="nextNotePoint = $event"
             @leader="noteLeader = $event"
             @point="notes.point"
             @apply="notes.applyNote"
-            @cancel="notes.stop"
-            @remove="notes.remove"
+            @update-text="notes.updateTextNote"
+            @cancel="notes.stop(); liveLabelPreview = undefined"
+            @remove="notes.remove(); liveLabelPreview = undefined"
           />
           <section
             v-else-if="pendingSample"
@@ -3080,6 +3513,7 @@ function makeCopy() {
             :objects="selected"
             :layers="project.layers"
             :notes-writable="notesWritable"
+            :live-label-preview="liveLabelPreview?.kind === 'object' ? liveLabelPreview : undefined"
             @update="scene.edit"
             @transform="(delta, angle) => scene.move(selectedIds, delta, angle)"
             @replace="replaceObject"
@@ -3091,10 +3525,11 @@ function makeCopy() {
             @boolean="booleanSelection"
             @array="addArray"
             @offset="offsetSelection"
-            @align="scene.align"
-            @distribute="scene.distribute"
           />
-          <div v-else>
+          <div
+            v-else
+            class="drawing-actions site-inspector"
+          >
             <div class="inspector-heading">
               <h1>Участок</h1>
             </div>
@@ -3133,11 +3568,89 @@ function makeCopy() {
               @update="updateBackdrop"
             />
             <details
+              class="inspector-section"
+              :open="setbackSettings.enabled"
+            >
+              <summary>Контроль отступов (СП 53.13330)</summary>
+              <div class="inspector-section-body">
+                <label class="view-option">
+                  <input
+                    :checked="setbackSettings.enabled"
+                    type="checkbox"
+                    @change="toggleSetbacks(($event.target as HTMLInputElement).checked)"
+                  >
+                  Показывать охранные зоны и нарушения
+                </label>
+                <div class="setback-fields">
+                  <label class="field">
+                    Дом, м
+                    <input
+                      :value="formatMetreInput(setbackSettings.houseMm)"
+                      inputmode="decimal"
+                      @change="updateSetbackDistance('houseMm', ($event.target as HTMLInputElement).value)"
+                    >
+                  </label>
+                  <label class="field">
+                    Хозпостройки, м
+                    <input
+                      :value="formatMetreInput(setbackSettings.outbuildingMm)"
+                      inputmode="decimal"
+                      @change="updateSetbackDistance('outbuildingMm', ($event.target as HTMLInputElement).value)"
+                    >
+                  </label>
+                  <label class="field">
+                    Деревья, м
+                    <input
+                      :value="formatMetreInput(setbackSettings.treeMm)"
+                      inputmode="decimal"
+                      @change="updateSetbackDistance('treeMm', ($event.target as HTMLInputElement).value)"
+                    >
+                  </label>
+                  <label class="field">
+                    Кустарники, м
+                    <input
+                      :value="formatMetreInput(setbackSettings.shrubMm)"
+                      inputmode="decimal"
+                      @change="updateSetbackDistance('shrubMm', ($event.target as HTMLInputElement).value)"
+                    >
+                  </label>
+                </div>
+                <template v-if="setbackEvaluation.enabled">
+                  <p
+                    v-if="!setbackEvaluation.violations.length"
+                    class="setback-ok"
+                  >
+                    Нарушений отступов не обнаружено.
+                  </p>
+                  <div
+                    v-else
+                    class="setback-violations-list"
+                  >
+                    <div class="setback-violations-title">
+                      Нарушения отступов ({{ setbackEvaluation.violations.length }})
+                    </div>
+                    <button
+                      v-for="item in setbackEvaluation.violations"
+                      :key="item.objectId"
+                      type="button"
+                      class="setback-violation-item"
+                      @click="focusSetbackViolation(item.objectId)"
+                    >
+                      <span>{{ item.name }}</span>
+                      <span class="setback-violation-meta">
+                        {{ formatMetres(item.actualMm) }} &lt; {{ formatMetres(item.requiredMm) }}
+                      </span>
+                    </button>
+                  </div>
+                </template>
+              </div>
+            </details>
+            <details
               v-if="siteEditable"
-              class="drawing-actions"
+              class="inspector-section"
             >
               <summary>Отступ от границы участка</summary>
-              <div class="drawing-actions">
+              <div class="inspector-section-body">
                 <label class="field">
                   Расстояние, м
                   <input
@@ -3245,6 +3758,17 @@ function makeCopy() {
     @select="runContextAction"
     @close="contextMenu = undefined"
   />
+
+  <div
+    v-if="fileDropActive"
+    class="file-drop-overlay"
+    role="status"
+    aria-live="polite"
+  >
+    <div class="file-drop-card">
+      Отпустите файл проекта (.landplan / .json), чтобы открыть
+    </div>
+  </div>
 
   <div
     v-if="toast"

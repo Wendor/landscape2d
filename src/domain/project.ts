@@ -41,6 +41,22 @@ export const darkPlotStyle: PlotStyle = {
   stroke: '#6ab07d',
 }
 
+export interface SetbackSettings {
+  enabled: boolean
+  houseMm: number
+  outbuildingMm: number
+  treeMm: number
+  shrubMm: number
+}
+
+export const defaultSetbackSettings: SetbackSettings = {
+  enabled: false,
+  houseMm: 3000,
+  outbuildingMm: 1000,
+  treeMm: 4000,
+  shrubMm: 1000,
+}
+
 export interface ProjectDocument {
   schemaVersion: 4
   id: string
@@ -55,6 +71,7 @@ export interface ProjectDocument {
   layers: Layer[]
   groups: ObjectGroup[]
   viewPresets?: ViewPreset[]
+  setbacks?: SetbackSettings
   printSettings: PrintSettings
 }
 

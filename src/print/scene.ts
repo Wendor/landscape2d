@@ -1,4 +1,5 @@
 import { backdropPoint } from '../domain/backdrop'
+import type { TextFontFamily } from '../domain/annotations'
 import { dimensionGeometry, dimensionTextSize, notesLayerVisible, visibleAnnotations } from '../domain/annotations'
 import type { ProjectDocument } from '../domain/project'
 import { createObject, visibleObjects } from '../domain/scene'
@@ -30,6 +31,9 @@ export interface PaperText {
   size: number
   angle?: number
   color?: string
+  fontFamily?: TextFontFamily
+  bold?: boolean
+  italic?: boolean
 }
 
 export interface PaperNode {
@@ -67,7 +71,12 @@ export function paperLine(start: Point, end: Point, width = .25, color = ink): P
   return { kind: 'line', start, end, width, color }
 }
 
-export function paperText(text: string, position: Point, size = 3.2, options?: { angle?: number; color?: string }): PaperText {
+export function paperText(
+  text: string,
+  position: Point,
+  size = 3.2,
+  options?: { angle?: number; color?: string; fontFamily?: TextFontFamily; bold?: boolean; italic?: boolean },
+): PaperText {
   return { kind: 'text', text, position, size, ...options }
 }
 
@@ -210,12 +219,25 @@ export function planMarks(project: ProjectDocument, denominator: number, measure
     const notes = visibleAnnotations(project)
     const reserve = createLabelPlacement(notes.map((note) => annotationLabelBounds(note, locate, 1, measure)), measure)
     const fontSize = (object: SceneObject) => object.labelLayout?.sizeMm ?? automaticLabelSize
-    for (const { lines, position, size } of placeObjectLabels(objects, locate, fontSize, reserve)) {
+    for (const { lines, position, size, angle, color: labelColor, fontFamily, bold, italic } of placeObjectLabels(objects, locate, fontSize, reserve)) {
       lines.forEach((text, index) => {
-        marks.push(paperText(text, {
+        const basePos = {
           x: position.x - measure(text, size) / 2,
           y: position.y + (index - (lines.length - 1) / 2) * size * 1.2 + size * .35,
-        }, size))
+        }
+        const styleOptions = {
+          ...(angle ? { angle } : {}),
+          ...(!monochrome && labelColor ? { color: labelColor } : {}),
+          ...(fontFamily ? { fontFamily } : {}),
+          ...(bold ? { bold: true } : {}),
+          ...(italic ? { italic: true } : {}),
+        }
+        marks.push(paperText(
+          text,
+          angle ? rotatePoint(basePos, position, -angle) : basePos,
+          size,
+          Object.keys(styleOptions).length ? styleOptions : undefined,
+        ))
       })
     }
     for (const object of objects) {
@@ -256,7 +278,13 @@ export function planMarks(project: ProjectDocument, denominator: number, measure
       }
       note.text.split('\n').forEach((text, index) => {
         const positionOnLine = { x: position.x, y: position.y + index * note.sizeMm * 1.25 }
-        marks.push(paperText(text, rotatePoint(positionOnLine, position, -note.angle), note.sizeMm, { angle: note.angle }))
+        marks.push(paperText(text, rotatePoint(positionOnLine, position, -note.angle), note.sizeMm, {
+          angle: note.angle,
+          ...(!monochrome && note.color ? { color: note.color } : {}),
+          ...(note.fontFamily ? { fontFamily: note.fontFamily } : {}),
+          ...(note.bold ? { bold: true } : {}),
+          ...(note.italic ? { italic: true } : {}),
+        }))
       })
     }
   }

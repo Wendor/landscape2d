@@ -5,6 +5,7 @@ import type { ProjectDocument } from '../domain/project'
 import type { Bounds } from '../geometry/primitives'
 import { boundsOf, shapeBounds } from '../geometry/primitives'
 import { markBounds, planMarks } from '../print/scene'
+import { serializeProject } from '../storage/format'
 import PrintMarkView from './PrintMarkView.vue'
 
 const props = defineProps<{ project: ProjectDocument; viewport?: Bounds }>()
@@ -88,6 +89,15 @@ async function download(format: 'svg' | 'png') {
     busy.value = false
   }
 }
+
+function downloadJson() {
+  const url = URL.createObjectURL(new Blob([serializeProject(props.project)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${props.project.title.replace(/[\\/:*?"<>|]/gu, '_') || 'План участка'}.landplan.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 </script>
 
 <template>
@@ -144,6 +154,14 @@ async function download(format: 'svg' | 'png') {
         @click="download('png')"
       >
         Скачать PNG
+      </button>
+      <button
+        type="button"
+        class="toolbar-button"
+        :disabled="busy"
+        @click="downloadJson"
+      >
+        Скачать JSON (.landplan.json)
       </button>
     </div>
   </dialog>

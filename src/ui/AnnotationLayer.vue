@@ -4,7 +4,7 @@ import { dimensionGeometry } from '../domain/annotations'
 import type { Annotation, DimensionAnchor } from '../domain/annotations'
 import type { Camera } from '../editor/camera'
 import { worldToScreen } from '../editor/camera'
-import { annotationLabelSize, dimensionLabelGap } from '../render/annotationLayout'
+import { annotationLabelSize, dimensionLabelGap, labelFontStack } from '../render/annotationLayout'
 
 const props = defineProps<{
   annotations: readonly Annotation[]
@@ -13,6 +13,7 @@ const props = defineProps<{
   scaleDenominator?: number
   placing?: boolean
   editable?: boolean
+  activeNoteId?: string
 }>()
 
 const emit = defineEmits<{
@@ -39,6 +40,10 @@ const marks = computed(() => props.annotations.map((note) => {
       content: note.text.split('\n'),
       angle: note.angle,
       centered: false,
+      color: note.color,
+      fontFamily: note.fontFamily,
+      bold: note.bold,
+      italic: note.italic,
     }
   }
   const geometry = dimensionGeometry(note)
@@ -60,6 +65,10 @@ const marks = computed(() => props.annotations.map((note) => {
     content: [geometry.text],
     angle: 0,
     centered: true,
+    color: undefined,
+    fontFamily: undefined,
+    bold: undefined,
+    italic: undefined,
   }
 }))
 </script>
@@ -73,7 +82,7 @@ const marks = computed(() => props.annotations.map((note) => {
       v-for="mark in marks"
       :key="mark.id"
       class="annotation-mark"
-      :class="{ 'broken-annotation': mark.broken }"
+      :class="{ 'broken-annotation': mark.broken, 'active-annotation': mark.id === activeNoteId }"
       :data-note-id="mark.id"
       @pointerdown.stop="emit('dragStart', mark.id, mark.kind === 'dimension' ? 'offset' : 'body', $event)"
       @click.stop="emit('select', mark.id, $event)"
@@ -91,6 +100,12 @@ const marks = computed(() => props.annotations.map((note) => {
         :transform="`rotate(${-mark.angle} ${mark.label.x} ${mark.label.y})`"
         :font-size="mark.size"
         :text-anchor="mark.centered ? 'middle' : undefined"
+        :style="{
+          fill: mark.color || undefined,
+          fontFamily: mark.fontFamily ? labelFontStack(mark.fontFamily) : undefined,
+          fontWeight: mark.bold ? 700 : undefined,
+          fontStyle: mark.italic ? 'italic' : undefined,
+        }"
       >
         <tspan
           v-for="(text, index) in mark.content"

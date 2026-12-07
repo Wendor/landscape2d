@@ -50,6 +50,32 @@ export function fitBounds({ min, max }: Bounds, viewport: Viewport): Camera {
   }
 }
 
+export function fitSelectionCamera(
+  bounds: Bounds,
+  viewport: Viewport,
+  plotBounds: Bounds,
+  minSpanMm = 2000,
+  maxPlotZoomFactor = 4,
+): Camera {
+  const cx = (bounds.min.x + bounds.max.x) / 2
+  const cy = (bounds.min.y + bounds.max.y) / 2
+  const halfW = Math.max(minSpanMm, bounds.max.x - bounds.min.x) / 2
+  const halfH = Math.max(minSpanMm, bounds.max.y - bounds.min.y) / 2
+  const fitted = fitBounds(
+    { min: { x: cx - halfW, y: cy - halfH }, max: { x: cx + halfW, y: cy + halfH } },
+    viewport,
+  )
+  const maxScale = fitBounds(plotBounds, viewport).scale * maxPlotZoomFactor
+  if (fitted.scale <= maxScale) return fitted
+  return {
+    scale: maxScale,
+    offset: {
+      x: viewport.width / 2 - cx * maxScale,
+      y: viewport.height / 2 + cy * maxScale,
+    },
+  }
+}
+
 export function zoomAt(camera: Camera, anchor: Point, factor: number): Camera {
   return {
     scale: camera.scale * factor,

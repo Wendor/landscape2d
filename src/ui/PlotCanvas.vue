@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowReactive, useId, watch } from 'vue'
-import { classifyWheelAction, fitCamera, screenToWorld, worldToScreen, zoomAt } from '../editor/camera'
+import { classifyWheelAction, fitCamera, fitSelectionCamera, screenToWorld, worldToScreen, zoomAt } from '../editor/camera'
 import type { Camera, Viewport, WheelGestureState } from '../editor/camera'
-import type { Annotation, DimensionAnchor } from '../domain/annotations'
-import { shiftAnnotation } from '../domain/annotations'
+import type { Annotation, DimensionAnchor, TextFontFamily } from '../domain/annotations'
+import { dimensionGeometry, shiftAnnotation } from '../domain/annotations'
 import type { RasterBackdrop } from '../domain/backdrop'
+import {
+  computeShadowPolygon, computeSunArc, computeSunRays, insolationPresets,
+  objectShadowHeightMm, sunGeometry,
+} from '../domain/insolation'
+import type { InsolationMode } from '../domain/insolation'
 import type { PlotStyle } from '../domain/project'
+import type { SetbackZone } from '../geometry/setbacks'
 import AnnotationLayer from './AnnotationLayer.vue'
+import { objectBounds } from '../domain/scene'
 import type { SceneObject, ShapeStyle } from '../domain/scene'
+import { formatShortcut } from '../editor/shortcuts'
 import type { DrawingTool, Line, Plot, Point, Polygon, Rectangle, Vertex } from '../domain/shapes'
 import { formatMetres } from '../domain/units'
 import { arcFromBend } from '../geometry/arcs'
@@ -17,7 +25,10 @@ import {
   boundsOf, cross, crossesOrTouches, distance, projectToEdge,
   rotatePoint, shapeBounds, shapeEdges, shapeVertices,
 } from '../geometry/primitives'
-import { annotationLabelBounds, automaticLabelSize, createLabelPlacement, edgeLabels, placeEdgeLabel, placeObjectLabels } from '../render/annotationLayout'
+import {
+  annotationLabelBounds, annotationLabelSize, automaticLabelSize, createLabelPlacement,
+  edgeLabels, labelFontStack, objectLabelPoint, placeEdgeLabel, placeObjectLabels,
+} from '../render/annotationLayout'
 import { cornerLimit } from '../geometry/contourEditing'
 import { previewSample } from '../catalog/catalog'
 import { chooseSnap, constrainAngle, quantize, snapObjectDelta } from '../editor/snapping'
@@ -83,6 +94,10 @@ const props = defineProps<{
   measurePoints?: readonly Point[]
   userGuides?: readonly UserGuide[]
   showEdgeLengths?: boolean
+  activeNoteId?: string
+  insolationMode?: InsolationMode
+  setbackZones?: readonly SetbackZone[]
+  violatingIds?: readonly string[]
 }>()
 
 const emit = defineEmits<{
@@ -103,6 +118,8 @@ const emit = defineEmits<{
   resizePlot: [plot: Rectangle]
   rotateSelection: [ids: readonly string[], angle: number]
   moveAnnotation: [id: string, delta: Point, part: 'body' | 'leader' | 'offset']
+  rotateAnnotation: [id: string, angle: number]
+  updateObjectLabel: [id: string, layout: NonNullable<SceneObject['labelLayout']>]
   seam: [index: number]
   pickSeam: [entry: SharedSeamEntry, autoMerge: boolean]
   splitLine: [from: Point, to: Point]
@@ -114,9 +131,12 @@ const emit = defineEmits<{
   placement: [point: Point]
   annotationPoint: [point: DimensionAnchor]
   annotationSelect: [id: string]
+  annotationCancel: []
+  labelPreview: [preview: { kind: 'note'; id: string; position: Point; angle: number } | { kind: 'object'; id: string; offset: Point; angle: number } | undefined]
   cursorMove: [world?: Point]
   pickStyle: [id: string]
   rotateNorth: [angle: number]
+  setInsolation: [mode: InsolationMode]
   enterGroup: [groupId: string]
   contextMenu: [payload: { x: number; y: number; target: 'shape' | 'canvas'; id?: string; worldPoint?: Point }]
   measurePoint: [point: Point]
@@ -152,11 +172,97 @@ const compassPresets = [
 const northDirections = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'] as const
 const northDeg = computed(() => (((props.northAngle ?? 0) % 360) + 360) % 360)
 const northDirectionLabel = computed(() => northDirections[Math.round(northDeg.value / 45) % 8])
+const setbackZoneStyle: ShapeStyle = {
+  fill: '#f59e0b',
+  fillEnabled: false,
+  opacity: 0,
+  pattern: 'solid',
+  stroke: '#d97706',
+  strokeMm: 0.4,
+  strokeType: 'dashed',
+}
+
+const setbackViolationStyle: ShapeStyle = {
+  fill: '#ef4444',
+  fillEnabled: true,
+  opacity: 0.14,
+  pattern: 'solid',
+  stroke: '#ef4444',
+  strokeMm: 0.65,
+  strokeType: 'dashed',
+}
+
+const violatingShapes = computed(() => {
+  if (!props.violatingIds?.length) return []
+  const ids = new Set(props.violatingIds)
+  return renderedShapes.value.filter((shape) => ids.has(shape.id))
+})
+
 const northTextPos = computed(() => {
   const rad = northDeg.value * Math.PI / 180
   return {
     x: 22 + 16.5 * Math.sin(rad),
     y: 22 - 16.5 * Math.cos(rad),
+  }
+})
+const activeInsolation = computed<InsolationMode>(() => props.insolationMode ?? 'off')
+const activeInsolationPreset = computed(() =>
+  insolationPresets.find((item) => item.id === activeInsolation.value),
+)
+const insolationOverlay = computed(() => {
+  const mode = activeInsolation.value
+  if (props.preview || mode === 'off') return undefined
+  const plotBox = shapeBounds(activePlot.value)
+  const screen = (point: Point) => worldToScreen(stageCamera.value, point)
+  if (mode === 'arc') {
+    const arc = computeSunArc(plotBox, northDeg.value)
+    const arcPts = arc.arcPoints.map(screen)
+    const arcPath = arcPts.map((p, index) => `${index === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
+    const markers = arc.markers.map((marker) => ({
+      mode: marker.mode,
+      label: marker.label,
+      pos: screen(marker.position),
+      rayEnd: screen(marker.rayEnd),
+    }))
+    return { kind: 'arc' as const, arcPath, markers }
+  }
+  const sun = sunGeometry(northDeg.value, mode)
+  const shadows = renderedShapes.value.flatMap((shape) => {
+    const heightMm = objectShadowHeightMm(shape)
+    if (heightMm <= 0) return []
+    const vec = {
+      x: sun.shadowDir.x * heightMm * sun.shadowFactor,
+      y: sun.shadowDir.y * heightMm * sun.shadowFactor,
+    }
+    const poly = computeShadowPolygon(shape, vec)
+    if (!poly) return []
+    return [{
+      id: shape.id,
+      points: poly.map((p) => {
+        const s = screen(p)
+        return `${s.x},${s.y}`
+      }).join(' '),
+    }]
+  })
+  const rays = computeSunRays(plotBox, sun.sunDir).map((ray) => {
+    const from = screen(ray.from)
+    const to = screen(ray.to)
+    const dx = to.x - from.x
+    const dy = to.y - from.y
+    const len = Math.hypot(dx, dy) || 1
+    const ux = dx / len
+    const uy = dy / len
+    const px = -uy
+    const py = ux
+    const arrow = `${to.x},${to.y} ${to.x - ux * 10 + px * 4.5},${to.y - uy * 10 + py * 4.5} ${to.x - ux * 10 - px * 4.5},${to.y - uy * 10 - py * 4.5}`
+    return { from, to, arrow }
+  })
+  return {
+    kind: 'time' as const,
+    label: sun.label,
+    shadows,
+    rays,
+    sunPos: rays[1]?.from,
   }
 })
 const camera = ref<Camera>({ scale: 1, offset: { x: 0, y: 0 } })
@@ -209,9 +315,29 @@ const noteDrag = ref<{
   delta: Point
   moved: boolean
 }>()
+const noteRotateDrag = ref<{
+  id: string
+  pointer: number
+  centerScreen: Point
+  startRad: number
+  baseAngle: number
+  angle: number
+  screen: Point
+}>()
+const objectLabelDrag = ref<
+  | { kind: 'move'; id: string; pointer: number; startScreen: Point; startWorld: Point; baseOffset: Point; delta: Point; moved: boolean }
+  | { kind: 'rotate'; id: string; pointer: number; centerScreen: Point; startRad: number; baseAngle: number; angle: number; screen: Point }
+>()
 const edgeHover = ref<{ edgeId: string; point: Point }>()
 const guideDrag = ref<{ id?: string; axis: 'x' | 'y'; value: number; screen: Point; inside: boolean }>()
 let suppressNextClick = false
+
+function suppressClick() {
+  suppressNextClick = true
+  window.setTimeout(() => {
+    suppressNextClick = false
+  }, 0)
+}
 
 const marquee = computed(() => selectDrag.value?.moved && !selectDrag.value.moving.length
   ? boundsOf([selectDrag.value.from, selectDrag.value.to]) : undefined)
@@ -428,6 +554,31 @@ const draftLeg = computed(() => {
 })
 
 const hudBadge = computed(() => {
+  if (noteRotateDrag.value) {
+    return {
+      x: Math.max(8, Math.min(viewport.value.width - 140, noteRotateDrag.value.screen.x + 14)),
+      y: Math.max(8, Math.min(viewport.value.height - 32, noteRotateDrag.value.screen.y - 16)),
+      text: `Поворот: ${Math.round(noteRotateDrag.value.angle)}°`,
+    }
+  }
+  if (objectLabelDrag.value?.kind === 'rotate') {
+    return {
+      x: Math.max(8, Math.min(viewport.value.width - 140, objectLabelDrag.value.screen.x + 14)),
+      y: Math.max(8, Math.min(viewport.value.height - 32, objectLabelDrag.value.screen.y - 16)),
+      text: `Поворот: ${Math.round(objectLabelDrag.value.angle)}°`,
+    }
+  }
+  if (objectLabelDrag.value?.kind === 'move' && objectLabelDrag.value.moved) {
+    const pos = worldToScreen(camera.value, {
+      x: objectLabelDrag.value.startWorld.x + objectLabelDrag.value.delta.x,
+      y: objectLabelDrag.value.startWorld.y + objectLabelDrag.value.delta.y,
+    })
+    return {
+      x: Math.max(8, Math.min(viewport.value.width - 140, pos.x + 14)),
+      y: Math.max(8, Math.min(viewport.value.height - 32, pos.y - 16)),
+      text: `${formatMetres(objectLabelDrag.value.delta.x)}, ${formatMetres(objectLabelDrag.value.delta.y)}`,
+    }
+  }
   if (guideDrag.value) {
     const g = guideDrag.value
     const label = g.inside
@@ -758,8 +909,14 @@ const renderedUserGuides = computed(() => {
 
 const renderedAnnotations = computed(() => {
   const drag = noteDrag.value
-  if (!drag?.moved) return props.annotations
-  return props.annotations.map((note) => note.id === drag.id ? shiftAnnotation(note, drag.delta, drag.part) : note)
+  const rot = noteRotateDrag.value
+  if (!drag?.moved && !rot) return props.annotations
+  return props.annotations.map((note) => {
+    let next = note
+    if (drag?.moved && next.id === drag.id) next = shiftAnnotation(next, drag.delta, drag.part)
+    if (rot && next.id === rot.id && next.kind === 'text') next = { ...next, angle: rot.angle }
+    return next
+  })
 })
 
 let labelContext: CanvasRenderingContext2D | null | undefined
@@ -779,10 +936,56 @@ function measureLabel(text: string, size: number) {
 }
 
 const automaticLabels = computed(() => {
-  const objects: Array<{ id: string; x: number; y: number; fontSize: number; lines: string[] }> = []
+  const objects: Array<{
+    id: string
+    x: number
+    y: number
+    centerY: number
+    fontSize: number
+    lines: string[]
+    angle: number
+    width: number
+    height: number
+    color?: string
+    fontFamily?: TextFontFamily
+    bold?: boolean
+    italic?: boolean
+  }> = []
   const edges: Array<{ key: string; x: number; y: number; fontSize: number; text: string }> = []
   if (!props.notesVisible) return { objects, edges }
   const screen = (point: Point) => worldToScreen(stageCamera.value, point)
+  const labelDragState = objectLabelDrag.value
+  const effectiveShapes = labelDragState
+    ? renderedShapes.value.map((shape) => {
+        if (shape.id !== labelDragState.id) return shape
+        const baseLayout = shape.labelLayout
+        const sizeMm = baseLayout?.sizeMm ?? automaticLabelSize
+        if (labelDragState.kind === 'move' && labelDragState.moved) {
+          return {
+            ...shape,
+            labelLayout: {
+              ...baseLayout,
+              sizeMm,
+              offset: {
+                x: labelDragState.baseOffset.x + labelDragState.delta.x,
+                y: labelDragState.baseOffset.y + labelDragState.delta.y,
+              },
+            },
+          }
+        }
+        if (labelDragState.kind === 'rotate') {
+          return {
+            ...shape,
+            labelLayout: {
+              ...baseLayout,
+              sizeMm,
+              angle: labelDragState.angle,
+            },
+          }
+        }
+        return shape
+      })
+    : renderedShapes.value
   const shapeScreen = (point: Point, id: string) => {
     const gesture = selectDrag.value
     const delta = gesture?.moving.includes(id) ? gesture.delta : undefined
@@ -794,15 +997,31 @@ const automaticLabels = computed(() => {
   )
 
   const fontSize = (shape: SceneObject) => Math.max(8, (shape.labelLayout?.sizeMm ?? automaticLabelSize) * textScale)
-  for (const { id, position, size, lines } of placeObjectLabels(renderedShapes.value, shapeScreen, fontSize, reserve)) {
-    objects.push({ id, x: position.x, y: position.y - (lines.length - 1) * size * .6, fontSize: size, lines })
+  for (const { id, position, size, lines, angle, color, fontFamily, bold, italic } of placeObjectLabels(effectiveShapes, shapeScreen, fontSize, reserve)) {
+    const width = Math.max(24, ...lines.map((line) => measureLabel(line, size)))
+    const height = Math.max(size, lines.length * size * 1.2)
+    objects.push({
+      id,
+      x: position.x,
+      y: position.y - (lines.length - 1) * size * .6,
+      centerY: position.y,
+      fontSize: size,
+      lines,
+      angle,
+      width,
+      height,
+      color,
+      fontFamily,
+      bold,
+      italic,
+    })
   }
 
   if (props.tool) return { objects, edges }
   const sources = new Map<string, { shape: Plot | SceneObject | Line; size: number; persistent: boolean }>()
   const add = (shape: Plot | SceneObject | Line, size = 11, persistent = false) =>
     sources.set(shape.id, { shape, size, persistent })
-  for (const shape of renderedShapes.value) {
+  for (const shape of effectiveShapes) {
     if (shape.showDimensions) add(shape, fontSize(shape), true)
   }
   if (props.showEdgeLengths) {
@@ -818,6 +1037,55 @@ const automaticLabels = computed(() => {
     }
   }
   return { objects, edges }
+})
+
+const activeTextNoteBox = computed(() => {
+  if (props.preview || props.tool || props.placement || !props.notesEditable || !props.activeNoteId) {
+    return undefined
+  }
+  const note = renderedAnnotations.value.find((item) => item.id === props.activeNoteId && item.kind === 'text')
+  if (!note || note.kind !== 'text') return undefined
+  const pos = worldToScreen(camera.value, note.position)
+  const textScale = (props.scaleDenominator ?? 200) * camera.value.scale
+  const size = annotationLabelSize(note, textScale, true)
+  const lines = note.text.split('\n')
+  const width = Math.max(24, ...lines.map((line) => measureLabel(line, size)))
+  const top = pos.y - size
+  const bottom = pos.y + ((lines.length - 1) * 1.25 + 0.24) * size
+  const x = pos.x - 4
+  const y = top - 3
+  const w = width + 8
+  const h = bottom - top + 6
+  const centerScreen = rotatePoint({ x: x + w / 2, y: y + h / 2 }, pos, -note.angle)
+  return { id: note.id, angle: note.angle, pos, x, y, w, h, centerScreen }
+})
+
+const activeObjectLabelBox = computed(() => {
+  if (
+    props.preview || props.tool || props.annotating || props.placement
+    || !props.notesEditable || !props.notesVisible || props.activeNoteId
+    || selectedObjects.value.length !== 1 || !props.selectable.has(selectedObjects.value[0].id)
+  ) {
+    return undefined
+  }
+  const shape = selectedObjects.value[0]
+  if (!shape.showLabel && !shape.showArea) return undefined
+  const item = automaticLabels.value.objects.find((entry) => entry.id === shape.id)
+  if (!item) return undefined
+  const worldPos = { x: item.x / stageCamera.value.scale, y: -item.centerY / stageCamera.value.scale }
+  const screenCenter = worldToScreen(camera.value, worldPos)
+  const ratio = camera.value.scale / stageCamera.value.scale
+  const w = item.width * ratio + 10
+  const h = item.height * ratio + 6
+  return {
+    id: shape.id,
+    shape,
+    cx: screenCenter.x,
+    cy: screenCenter.y,
+    w,
+    h,
+    angle: item.angle,
+  }
 })
 
 function commitCamera() {
@@ -1279,7 +1547,7 @@ function startTransformHandle(handle: TransformHandle, event: PointerEvent) {
 }
 
 function startNoteDrag(id: string, part: 'body' | 'leader' | 'offset', event: PointerEvent) {
-  if (pannable.value || props.annotating || props.tool || props.placement || !props.notesEditable || event.button !== 0 || !canvasSurface.value) return
+  if (pannable.value || (props.annotating && !props.activeNoteId) || props.tool || props.placement || !props.notesEditable || event.button !== 0 || !canvasSurface.value) return
   const startScreen = localPoint(event)
   noteDrag.value = {
     id,
@@ -1290,6 +1558,67 @@ function startNoteDrag(id: string, part: 'body' | 'leader' | 'offset', event: Po
     delta: { x: 0, y: 0 },
     moved: false,
   }
+}
+
+function startNoteRotate(id: string, centerScreen: Point, baseAngle: number, event: PointerEvent) {
+  if (pannable.value || props.tool || props.placement || !props.notesEditable || event.button !== 0 || !canvasSurface.value) return
+  const screen = localPoint(event)
+  const startRad = Math.atan2(-(screen.y - centerScreen.y), screen.x - centerScreen.x)
+  noteRotateDrag.value = {
+    id,
+    pointer: event.pointerId,
+    centerScreen,
+    startRad,
+    baseAngle,
+    angle: baseAngle,
+    screen,
+  }
+  canvasSurface.value.setPointerCapture(event.pointerId)
+}
+
+function worldPosFromLabel(cx: number, cy: number): Point {
+  return screenToWorld(camera.value, { x: cx, y: cy })
+}
+
+function startObjectLabelMove(event: PointerEvent) {
+  const box = activeObjectLabelBox.value
+  if (!box || pannable.value || event.button !== 0 || !canvasSurface.value) return
+  const startScreen = localPoint(event)
+  const startWorld = screenToWorld(camera.value, startScreen)
+  const baseOffset = box.shape.labelLayout?.offset ?? {
+    x: worldPosFromLabel(box.cx, box.cy).x - objectLabelPoint(box.shape).x,
+    y: worldPosFromLabel(box.cx, box.cy).y - objectLabelPoint(box.shape).y,
+  }
+  objectLabelDrag.value = {
+    kind: 'move',
+    id: box.id,
+    pointer: event.pointerId,
+    startScreen,
+    startWorld,
+    baseOffset,
+    delta: { x: 0, y: 0 },
+    moved: false,
+  }
+  canvasSurface.value.setPointerCapture(event.pointerId)
+}
+
+function startObjectLabelRotate(event: PointerEvent) {
+  const box = activeObjectLabelBox.value
+  if (!box || pannable.value || event.button !== 0 || !canvasSurface.value) return
+  const screen = localPoint(event)
+  const centerScreen = { x: box.cx, y: box.cy }
+  const startRad = Math.atan2(-(screen.y - centerScreen.y), screen.x - centerScreen.x)
+  objectLabelDrag.value = {
+    kind: 'rotate',
+    id: box.id,
+    pointer: event.pointerId,
+    centerScreen,
+    startRad,
+    baseAngle: box.angle,
+    angle: box.angle,
+    screen,
+  }
+  canvasSurface.value.setPointerCapture(event.pointerId)
 }
 
 function startVertex(event: PointerEvent, id: string) {
@@ -1404,6 +1733,58 @@ function onPointerMove(event: PointerEvent) {
     return
   }
 
+  const noteRot = noteRotateDrag.value
+  if (noteRot?.pointer === event.pointerId) {
+    const screen = localPoint(event)
+    const curRad = Math.atan2(-(screen.y - noteRot.centerScreen.y), screen.x - noteRot.centerScreen.x)
+    const deltaDeg = (curRad - noteRot.startRad) * 180 / Math.PI
+    const raw = noteRot.baseAngle + deltaDeg
+    const stepped = event.shiftKey ? Math.round(raw / 15) * 15 : Math.round(raw)
+    noteRot.angle = ((stepped % 360) + 360) % 360
+    noteRot.screen = screen
+    const currentNote = props.annotations.find((item) => item.id === noteRot.id)
+    if (currentNote?.kind === 'text') {
+      emit('labelPreview', { kind: 'note', id: noteRot.id, position: currentNote.position, angle: noteRot.angle })
+    }
+    return
+  }
+
+  const labelGesture = objectLabelDrag.value
+  if (labelGesture?.pointer === event.pointerId) {
+    const screen = localPoint(event)
+    const shape = props.shapes.find((item) => item.id === labelGesture.id)
+    if (labelGesture.kind === 'rotate') {
+      const curRad = Math.atan2(-(screen.y - labelGesture.centerScreen.y), screen.x - labelGesture.centerScreen.x)
+      const deltaDeg = (curRad - labelGesture.startRad) * 180 / Math.PI
+      const raw = labelGesture.baseAngle + deltaDeg
+      const stepped = event.shiftKey ? Math.round(raw / 15) * 15 : Math.round(raw)
+      labelGesture.angle = ((stepped % 360) + 360) % 360
+      labelGesture.screen = screen
+      emit('labelPreview', {
+        kind: 'object',
+        id: labelGesture.id,
+        offset: shape?.labelLayout?.offset ?? { x: 0, y: 0 },
+        angle: labelGesture.angle,
+      })
+    } else if (labelGesture.moved || distance(labelGesture.startScreen, screen) >= 3) {
+      const current = screenToWorld(camera.value, screen)
+      const rawDelta = { x: current.x - labelGesture.startWorld.x, y: current.y - labelGesture.startWorld.y }
+      const step = !props.free && !event.altKey && props.snapping ? Math.min(100, props.snapStep) : 0
+      labelGesture.delta = step ? { x: quantize(rawDelta.x, step), y: quantize(rawDelta.y, step) } : rawDelta
+      labelGesture.moved = true
+      emit('labelPreview', {
+        kind: 'object',
+        id: labelGesture.id,
+        offset: {
+          x: Math.round(labelGesture.baseOffset.x + labelGesture.delta.x),
+          y: Math.round(labelGesture.baseOffset.y + labelGesture.delta.y),
+        },
+        angle: shape?.labelLayout?.angle ?? 0,
+      })
+    }
+    return
+  }
+
   const note = noteDrag.value
   if (note?.pointer === event.pointerId) {
     const screen = localPoint(event)
@@ -1416,6 +1797,20 @@ function onPointerMove(event: PointerEvent) {
         ? { x: quantize(rawDelta.x, step), y: quantize(rawDelta.y, step) }
         : rawDelta
       note.moved = true
+      if (note.part === 'body') {
+        const currentNote = props.annotations.find((item) => item.id === note.id)
+        if (currentNote?.kind === 'text') {
+          emit('labelPreview', {
+            kind: 'note',
+            id: note.id,
+            position: {
+              x: currentNote.position.x + note.delta.x,
+              y: currentNote.position.y + note.delta.y,
+            },
+            angle: currentNote.angle,
+          })
+        }
+      }
     }
     return
   }
@@ -1574,12 +1969,58 @@ function stopDrag(event: PointerEvent) {
     return
   }
 
+  const noteRot = noteRotateDrag.value
+  if (noteRot?.pointer === event.pointerId) {
+    noteRotateDrag.value = undefined
+    emit('labelPreview', undefined)
+    if (event.type === 'pointerup' || event.type === 'lostpointercapture') {
+      suppressClick()
+      if (noteRot.angle !== noteRot.baseAngle) {
+        emit('rotateAnnotation', noteRot.id, noteRot.angle)
+      }
+    }
+    return
+  }
+
+  const labelGesture = objectLabelDrag.value
+  if (labelGesture?.pointer === event.pointerId) {
+    objectLabelDrag.value = undefined
+    emit('labelPreview', undefined)
+    if (event.type === 'pointerup' || event.type === 'lostpointercapture') {
+      suppressClick()
+      const shape = props.shapes.find((item) => item.id === labelGesture.id)
+      if (shape) {
+        const sizeMm = shape.labelLayout?.sizeMm ?? automaticLabelSize
+        if (labelGesture.kind === 'move' && labelGesture.moved && (labelGesture.delta.x || labelGesture.delta.y)) {
+          const offset = {
+            x: Math.round(labelGesture.baseOffset.x + labelGesture.delta.x),
+            y: Math.round(labelGesture.baseOffset.y + labelGesture.delta.y),
+          }
+          emit('updateObjectLabel', shape.id, {
+            ...shape.labelLayout,
+            sizeMm,
+            ...(offset.x || offset.y ? { offset } : { offset: undefined }),
+          })
+        } else if (labelGesture.kind === 'rotate' && labelGesture.angle !== labelGesture.baseAngle) {
+          emit('updateObjectLabel', shape.id, {
+            ...shape.labelLayout,
+            sizeMm,
+            angle: labelGesture.angle || undefined,
+          })
+        }
+      }
+    }
+    return
+  }
+
   const note = noteDrag.value
   if (note?.pointer === event.pointerId) {
     noteDrag.value = undefined
+    emit('labelPreview', undefined)
     if (event.type === 'pointerup' && note.moved && (note.delta.x || note.delta.y)) {
-      suppressNextClick = true
+      suppressClick()
       emit('moveAnnotation', note.id, note.delta, note.part)
+      emit('annotationSelect', note.id)
     }
     return
   }
@@ -1701,7 +2142,7 @@ function onAnnotationClick(id: string, event: MouseEvent) {
     const clickWorld = screenToWorld(camera.value, localPoint(event))
     const hit = findTopShapeAtPoint(renderedShapes.value, props.selectable, clickWorld, note.text)
       ?? findTopShapeAtPoint(renderedShapes.value, props.selectable, note.leader ?? note.position, note.text)
-    if (hit) {
+    if (hit && !props.selected.includes(hit.id)) {
       emit('selectPlot', false)
       emit('select', hit.id, event.shiftKey)
       return
@@ -1721,6 +2162,10 @@ function onClick(event: MouseEvent) {
     return
   }
   if (props.annotating) {
+    if (props.annotating === 'text' && props.activeNoteId) {
+      emit('annotationCancel')
+      return
+    }
     const target = resolvePointer(event)
     const vertex = props.annotating === 'dimension' && 'kind' in target && target.kind === 'anchor'
       ? anchors.value.filter(({ point }) => distance(point, target.point) <= 1e-8)
@@ -1802,6 +2247,36 @@ function formatCoord(mm: number) {
   return `${(mm / 1000).toFixed(2).replace('.', ',')} м`
 }
 
+const selectionBoundsForFit = computed<Bounds | undefined>(() => {
+  if (selectedObjects.value.length) {
+    return boundsOf(selectedObjects.value.flatMap((shape) => {
+      const { min, max } = objectBounds(shape)
+      return [min, max]
+    }))
+  }
+  if (props.activeNoteId) {
+    const note = props.annotations.find((entry) => entry.id === props.activeNoteId)
+    if (note?.kind === 'dimension') {
+      const geom = dimensionGeometry(note)
+      return boundsOf([note.first.point, note.second.point, geom.start, geom.end])
+    }
+    if (note?.kind === 'text') {
+      return boundsOf(note.leader ? [note.position, note.leader] : [note.position])
+    }
+  }
+  if (props.plotSelected) return shapeBounds(props.plot)
+  return undefined
+})
+
+function fitSelection() {
+  if (viewport.value.width <= 0 || viewport.value.height <= 0 || !selectionBoundsForFit.value) return
+  const base = fitCamera(props.plot, viewport.value)
+  const next = fitSelectionCamera(selectionBoundsForFit.value, viewport.value, shapeBounds(props.plot))
+  camera.value = next
+  zoom.value = Math.min(20, Math.max(0.1, next.scale / base.scale))
+  scheduleCameraCommit(true)
+}
+
 function fitView() {
   fit()
 }
@@ -1809,6 +2284,7 @@ function fitView() {
 defineExpose({
   viewBounds: () => boundsOf([screenToWorld(camera.value, { x: 0, y: 0 }), screenToWorld(camera.value, { x: viewport.value.width, y: viewport.value.height })]),
   fitView,
+  fitSelection,
   zoomIn: () => changeZoom(1.25),
   zoomOut: () => changeZoom(0.8),
 })
@@ -1841,7 +2317,7 @@ defineExpose({
           role="group"
           :class="{
             pannable,
-            dragging: drag || pointDrag || bendDrag || filletDrag || transformDrag || noteDrag,
+            dragging: drag || pointDrag || bendDrag || filletDrag || transformDrag || noteDrag || noteRotateDrag || objectLabelDrag,
             'drawing-active': tool || annotating || placement || mergeMode || eyedropper || measureMode,
           }"
           :tabindex="preview ? undefined : 0"
@@ -1917,6 +2393,32 @@ defineExpose({
                 class="plot-shape"
                 :class="{ 'plot-selected': plotSelected }"
               />
+              <g
+                v-if="!preview && setbackZones?.length"
+                class="setbacks-layer"
+                pointer-events="none"
+              >
+                <ShapeMark
+                  v-for="zone in setbackZones"
+                  :key="`sbz-${zone.distanceMm}`"
+                  :shape="zone.shape"
+                  :camera="stageCamera"
+                  :appearance="setbackZoneStyle"
+                  class="setback-zone-shape"
+                />
+              </g>
+              <g
+                v-if="insolationOverlay?.kind === 'time' && insolationOverlay.shadows.length"
+                class="insolation-layer insolation-shadows"
+                pointer-events="none"
+              >
+                <polygon
+                  v-for="shadow in insolationOverlay.shadows"
+                  :key="`sh-${shadow.id}`"
+                  class="insolation-shadow"
+                  :points="shadow.points"
+                />
+              </g>
               <ShapeMark
                 v-for="shape in renderedShapes"
                 :key="shape.id"
@@ -1932,6 +2434,93 @@ defineExpose({
                 :data-shape-id="shape.id"
                 :transform="stageDragTransform(shape.id)"
               />
+              <g
+                v-if="!preview && violatingShapes.length"
+                class="setback-violations-layer"
+                pointer-events="none"
+              >
+                <ShapeMark
+                  v-for="shape in violatingShapes"
+                  :key="`sbv-${shape.id}`"
+                  :shape="shape"
+                  :camera="stageCamera"
+                  :appearance="setbackViolationStyle"
+                  :plant="shape.plant"
+                  :symbol="shape.symbol"
+                  :path-width-mm="shape.pathWidthMm"
+                  class="setback-violation-ring"
+                  :data-violation-id="shape.id"
+                  :transform="stageDragTransform(shape.id)"
+                />
+              </g>
+              <g
+                v-if="insolationOverlay"
+                class="insolation-layer insolation-guides"
+                pointer-events="none"
+              >
+                <template v-if="insolationOverlay.kind === 'time'">
+                  <g
+                    v-for="(ray, index) in insolationOverlay.rays"
+                    :key="`ray-${index}`"
+                  >
+                    <line
+                      class="insolation-ray"
+                      :x1="ray.from.x"
+                      :y1="ray.from.y"
+                      :x2="ray.to.x"
+                      :y2="ray.to.y"
+                    />
+                    <polygon
+                      class="insolation-ray-arrow"
+                      :points="ray.arrow"
+                    />
+                  </g>
+                  <g v-if="insolationOverlay.sunPos">
+                    <circle
+                      class="insolation-sun"
+                      :cx="insolationOverlay.sunPos.x"
+                      :cy="insolationOverlay.sunPos.y"
+                      r="9"
+                    />
+                    <text
+                      class="insolation-label"
+                      :x="insolationOverlay.sunPos.x"
+                      :y="insolationOverlay.sunPos.y - 14"
+                      text-anchor="middle"
+                    >{{ insolationOverlay.label }}</text>
+                  </g>
+                </template>
+                <template v-else>
+                  <path
+                    class="insolation-arc"
+                    :d="insolationOverlay.arcPath"
+                  />
+                  <g
+                    v-for="marker in insolationOverlay.markers"
+                    :key="marker.mode"
+                  >
+                    <line
+                      class="insolation-ray"
+                      :x1="marker.pos.x"
+                      :y1="marker.pos.y"
+                      :x2="marker.rayEnd.x"
+                      :y2="marker.rayEnd.y"
+                    />
+                    <circle
+                      class="insolation-sun"
+                      :cx="marker.pos.x"
+                      :cy="marker.pos.y"
+                      r="7"
+                    />
+                    <text
+                      class="insolation-label"
+                      :x="marker.pos.x"
+                      :y="marker.pos.y - 12"
+                      text-anchor="middle"
+                    >{{ marker.label }}</text>
+                  </g>
+                </template>
+              </g>
             </g>
             <g
               v-if="automaticLabels.objects.length"
@@ -1947,6 +2536,13 @@ defineExpose({
                 :x="item.x"
                 :y="item.y"
                 :font-size="item.fontSize"
+                :style="{
+                  fill: item.color || undefined,
+                  fontFamily: item.fontFamily ? labelFontStack(item.fontFamily) : undefined,
+                  fontWeight: item.bold ? 700 : undefined,
+                  fontStyle: item.italic ? 'italic' : undefined,
+                }"
+                :transform="item.angle ? `rotate(${-item.angle} ${item.x} ${item.centerY})` : undefined"
               >
                 <tspan
                   v-for="(line, index) in item.lines"
@@ -1983,8 +2579,9 @@ defineExpose({
                 :picked="[]"
                 :camera="stageCamera"
                 :scale-denominator="scaleDenominator"
-                :placing="!!annotating || !!tool || !!placement || pannable"
+                :placing="(!!annotating && !activeNoteId) || !!tool || !!placement || pannable"
                 :editable="notesEditable"
+                :active-note-id="activeNoteId"
                 @select="onAnnotationClick"
                 @edit="emit('annotationSelect', $event)"
                 @drag-start="startNoteDrag"
@@ -2179,15 +2776,17 @@ defineExpose({
               />
             </g>
 
-            <circle
-              v-for="(point, index) in pickedMarks"
-              :key="`picked-${index}`"
-              class="snap-marker"
-              :cx="worldToScreen(camera, point.point).x"
-              :cy="worldToScreen(camera, point.point).y"
-              r="5"
-              pointer-events="none"
-            />
+            <template v-if="annotating === 'dimension'">
+              <circle
+                v-for="(point, index) in pickedMarks"
+                :key="`picked-${index}`"
+                class="snap-marker"
+                :cx="worldToScreen(camera, point.point).x"
+                :cy="worldToScreen(camera, point.point).y"
+                r="5"
+                pointer-events="none"
+              />
+            </template>
 
             <ShapeMark
               v-if="ghost"
@@ -2201,7 +2800,7 @@ defineExpose({
               world-pattern
             />
             <g
-              v-if="(ghost || annotating) && currentScreen && pointer?.kind"
+              v-if="(ghost || (annotating && !activeNoteId)) && currentScreen && pointer?.kind"
               pointer-events="none"
             >
               <circle
@@ -2251,6 +2850,78 @@ defineExpose({
               :transform="selectionDragTransform"
               @handle-down="startTransformHandle"
             />
+
+            <g
+              v-if="activeTextNoteBox"
+              class="label-transform-box"
+              :transform="activeTextNoteBox.angle ? `rotate(${-activeTextNoteBox.angle} ${activeTextNoteBox.pos.x} ${activeTextNoteBox.pos.y})` : undefined"
+            >
+              <rect
+                class="label-transform-rect"
+                :x="activeTextNoteBox.x"
+                :y="activeTextNoteBox.y"
+                :width="activeTextNoteBox.w"
+                :height="activeTextNoteBox.h"
+                pointer-events="none"
+              />
+              <line
+                class="label-rotate-stem"
+                :x1="activeTextNoteBox.x + activeTextNoteBox.w / 2"
+                :y1="activeTextNoteBox.y"
+                :x2="activeTextNoteBox.x + activeTextNoteBox.w / 2"
+                :y2="activeTextNoteBox.y - 20"
+                pointer-events="none"
+              />
+              <circle
+                class="label-rotate-handle"
+                :cx="activeTextNoteBox.x + activeTextNoteBox.w / 2"
+                :cy="activeTextNoteBox.y - 20"
+                r="6"
+                data-note-rotate="true"
+                @pointerdown.stop="startNoteRotate(activeTextNoteBox.id, activeTextNoteBox.centerScreen, activeTextNoteBox.angle, $event)"
+                @click.stop
+              >
+                <title>Повернуть подпись (Shift — шаг 15°)</title>
+              </circle>
+            </g>
+
+            <g
+              v-if="activeObjectLabelBox"
+              class="label-transform-box"
+              :transform="activeObjectLabelBox.angle ? `rotate(${-activeObjectLabelBox.angle} ${activeObjectLabelBox.cx} ${activeObjectLabelBox.cy})` : undefined"
+            >
+              <rect
+                class="label-transform-rect label-move-hit"
+                :x="activeObjectLabelBox.cx - activeObjectLabelBox.w / 2"
+                :y="activeObjectLabelBox.cy - activeObjectLabelBox.h / 2"
+                :width="activeObjectLabelBox.w"
+                :height="activeObjectLabelBox.h"
+                data-object-label-box="true"
+                @pointerdown.stop="startObjectLabelMove($event)"
+                @click.stop
+              >
+                <title>Перетащите, чтобы переместить подпись объекта</title>
+              </rect>
+              <line
+                class="label-rotate-stem"
+                :x1="activeObjectLabelBox.cx"
+                :y1="activeObjectLabelBox.cy - activeObjectLabelBox.h / 2"
+                :x2="activeObjectLabelBox.cx"
+                :y2="activeObjectLabelBox.cy - activeObjectLabelBox.h / 2 - 20"
+                pointer-events="none"
+              />
+              <circle
+                class="label-rotate-handle"
+                :cx="activeObjectLabelBox.cx"
+                :cy="activeObjectLabelBox.cy - activeObjectLabelBox.h / 2 - 20"
+                r="6"
+                data-label-rotate="true"
+                @pointerdown.stop="startObjectLabelRotate($event)"
+                @click.stop
+              >
+                <title>Повернуть подпись объекта (Shift — шаг 15°)</title>
+              </circle>
+            </g>
 
             <rect
               v-if="marquee"
@@ -2429,10 +3100,14 @@ defineExpose({
             aria-label="Настройка направления севера"
             aria-haspopup="dialog"
             :aria-expanded="compassMenuOpen"
-            title="Выбрать направление севера по сторонам света или ввести угол"
+            title="Выбрать направление севера и подсветку инсоляции"
             @click="toggleCompassMenu"
           >
             {{ northDirectionLabel }} {{ Math.round(northDeg) }}°
+            <span
+              v-if="activeInsolation !== 'off'"
+              class="compass-sun-badge"
+            >☀ {{ activeInsolationPreset?.shortLabel }}</span>
           </button>
           <div
             v-if="compassMenuOpen"
@@ -2479,6 +3154,21 @@ defineExpose({
                 0°
               </button>
             </form>
+            <div class="compass-insolation">
+              <span class="compass-section-title">Инсоляция и тени</span>
+              <div class="compass-insolation-grid">
+                <button
+                  v-for="item in insolationPresets"
+                  :key="item.id"
+                  type="button"
+                  class="toolbar-button compact"
+                  :aria-pressed="activeInsolation === item.id"
+                  @click="emit('setInsolation', item.id)"
+                >
+                  {{ item.label }}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2606,13 +3296,25 @@ defineExpose({
                 {{ preset }} %
               </button>
             </div>
-            <button
-              type="button"
-              class="toolbar-button compact"
-              @click="fit(); zoomMenuOpen = false"
-            >
-              Весь участок (100 %)
-            </button>
+            <div class="zoom-actions">
+              <button
+                type="button"
+                class="toolbar-button compact zoom-action-btn"
+                @click="fit(); zoomMenuOpen = false"
+              >
+                <span>Весь участок</span>
+                <span class="zoom-shortcut">{{ formatShortcut('Ctrl+0') }}</span>
+              </button>
+              <button
+                type="button"
+                class="toolbar-button compact zoom-action-btn"
+                :disabled="!selectionBoundsForFit"
+                @click="fitSelection(); zoomMenuOpen = false"
+              >
+                <span>По выделению</span>
+                <span class="zoom-shortcut">{{ formatShortcut('Shift+2') }}</span>
+              </button>
+            </div>
           </div>
         </div>
         <button

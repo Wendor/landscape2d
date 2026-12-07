@@ -1,4 +1,4 @@
-import type { Annotation } from '../domain/annotations'
+import type { Annotation, TextFontFamily } from '../domain/annotations'
 import { dimensionGeometry, dimensionTextSize } from '../domain/annotations'
 import type { SceneObject } from '../domain/scene'
 import type { Point, Shape } from '../domain/shapes'
@@ -8,6 +8,12 @@ import { boundsOf, distance, rotatePoint, shapeBounds, shapeEdges, shapeMetrics,
 import type { Bounds } from '../geometry/primitives'
 
 export const automaticLabelSize = 2.8
+
+export function labelFontStack(family?: TextFontFamily): string {
+  if (family === 'serif') return "Georgia, 'Times New Roman', serif"
+  if (family === 'mono') return "'SFMono-Regular', Menlo, Consolas, monospace"
+  return "system-ui, -apple-system, 'Segoe UI', sans-serif"
+}
 
 export function objectLabelLines(shape: SceneObject): string[] {
   const name = shape.name.trim()
@@ -121,9 +127,19 @@ export function placeObjectLabels(shapes: readonly SceneObject[], locate: (point
     if (!lines.length) return []
     const size = fontSize(shape)
     const position = place(locate(objectLabelPoint(shape), shape.id), lines, size, {
-      fixed: !!shape.labelLayout?.offset, keep: true,
+      fixed: !!shape.labelLayout?.offset || !!shape.labelLayout?.angle, keep: true,
     })
-    return position ? [{ id: shape.id, position, size, lines }] : []
+    return position ? [{
+      id: shape.id,
+      position,
+      size,
+      lines,
+      angle: shape.labelLayout?.angle ?? 0,
+      ...(shape.labelLayout?.color ? { color: shape.labelLayout.color } : {}),
+      ...(shape.labelLayout?.fontFamily && shape.labelLayout.fontFamily !== 'sans' ? { fontFamily: shape.labelLayout.fontFamily } : {}),
+      ...(shape.labelLayout?.bold ? { bold: true } : {}),
+      ...(shape.labelLayout?.italic ? { italic: true } : {}),
+    }] : []
   })
 }
 

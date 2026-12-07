@@ -62,7 +62,6 @@ test('shows rectangle dimensions and controls attached labels through the notes 
   const initialX = await label.getAttribute('x')
   await page.getByLabel('Смещение подписи по X, м').fill('1')
   await page.getByLabel('Высота подписи, мм').fill('4')
-  await page.getByRole('button', { name: 'Применить оформление подписи' }).click()
   await expect(label).not.toHaveAttribute('x', initialX ?? '')
   await page.getByRole('checkbox', { name: 'Видимость слоя «Размеры и подписи»' }).uncheck()
   await expect(label).toHaveCount(0)
