@@ -12,6 +12,9 @@ interface SaveSession {
   release?: () => void
   locked: boolean
   pending?: ProjectDocument
+  lastSaved?: ProjectDocument
+  lastThumbnailAt: number
+  thumbnailDirty: boolean
   timer?: ReturnType<typeof setTimeout>
 }
 
@@ -22,6 +25,8 @@ export class Autosave {
   constructor(
     private readonly store: ProjectStore,
     private readonly report: (status: SaveStatus) => void,
+    private readonly buildThumbnail?: (document: ProjectDocument) => string | undefined,
+    private readonly thumbnailIntervalMs = 15_000,
   ) {}
 
   open(document: ProjectDocument, revision?: number | null, restored = false) {
@@ -32,7 +37,14 @@ export class Autosave {
 
     const prior = this.session
     const session: SaveSession = {
-      id: document.id, ready: Promise.resolve(false), chain: Promise.resolve(), revision: null, locked: false,
+      id: document.id,
+      ready: Promise.resolve(false),
+      chain: Promise.resolve(),
+      revision: null,
+      locked: false,
+      lastSaved: restored ? document : undefined,
+      lastThumbnailAt: 0,
+      thumbnailDirty: false,
     }
     this.session = session
     if (prior) this.retire(prior)
@@ -46,6 +58,7 @@ export class Autosave {
     const session = this.session
     if (!session || session.id !== document.id) return
     session.pending = document
+    session.thumbnailDirty = true
     clearTimeout(session.timer)
     if (session.locked) {
       this.update(session, 'conflict')
@@ -59,14 +72,15 @@ export class Autosave {
     if (this.session) void this.flushSession(this.session)
   }
 
-  close() {
+  close(): Promise<void> {
     const session = this.session
     this.session = undefined
     if (session) this.retire(session)
+    return this.retired
   }
 
   private retire(session: SaveSession) {
-    this.retired = this.flushSession(session).then(() => session.release?.())
+    this.retired = this.flushSession(session, true).then(() => session.release?.())
   }
 
   private async prepare(session: SaveSession, revision: number | null | undefined, restored: boolean) {
@@ -95,30 +109,51 @@ export class Autosave {
     }
   }
 
-  private flushSession(session: SaveSession) {
+  private createThumbnail(document: ProjectDocument): string | undefined {
+    if (!this.buildThumbnail) return undefined
+    try {
+      return this.buildThumbnail(document)
+    } catch {
+      return undefined
+    }
+  }
+
+  private flushSession(session: SaveSession, forceThumbnail = false) {
     clearTimeout(session.timer)
     session.chain = session.chain.then(async () => {
       if (!await session.ready) {
         if (!session.locked) this.update(session, 'error')
         return
       }
-      const document = session.pending
+      const pending = session.pending
+      const document = pending ?? (forceThumbnail && session.thumbnailDirty ? session.lastSaved : undefined)
       if (!document || session.locked) return
-      session.pending = undefined
+      if (pending) session.pending = undefined
+
+      const shouldUpdateThumbnail = !!this.buildThumbnail
+        && (forceThumbnail || session.lastThumbnailAt === 0 || Date.now() - session.lastThumbnailAt >= this.thumbnailIntervalMs)
+      const thumbnail = shouldUpdateThumbnail ? this.createThumbnail(document) : undefined
 
       try {
-        const revision = await this.store.write(document, session.revision)
+        const revision = thumbnail !== undefined
+          ? await this.store.write(document, session.revision, thumbnail)
+          : await this.store.write(document, session.revision)
         if (revision === null) {
           session.locked = true
           this.update(session, 'conflict')
           return
         }
         session.revision = revision
+        session.lastSaved = document
+        if (thumbnail !== undefined) {
+          session.lastThumbnailAt = Date.now()
+          session.thumbnailDirty = false
+        }
         if (!session.pending) this.update(session, 'saved')
       } catch (error) {
         console.error('Не удалось сохранить проект в IndexedDB.', error)
-        if (!session.pending) {
-          session.pending = document
+        if (pending && !session.pending) {
+          session.pending = pending
           this.update(session, 'error')
         }
       }

@@ -8,6 +8,7 @@ import type { AlignKind, DistributeKind, FlipAxis } from './layout'
 import {
   cloneObject,
   groupMemberIds,
+  moveObjectToLayerEdge,
   moveShapeInOrder,
   objectsInBounds,
   pruneEmptyGroups,
@@ -332,10 +333,12 @@ export function useSelection(getProject: () => ProjectDocument | undefined, appl
     ids.value = selectedIds.value
   }
 
-  function reorder(direction: -1 | 1) {
+  function reorder(direction: -1 | 1 | 'front' | 'back') {
     const project = getProject()
     if (!project || selected.value.length !== 1) return
-    const shapes = shiftObjectOrder(project.shapes, selected.value[0].id, direction)
+    const shapes = direction === 'front' || direction === 'back'
+      ? moveObjectToLayerEdge(project.shapes, selected.value[0].id, direction)
+      : shiftObjectOrder(project.shapes, selected.value[0].id, direction)
     if (shapes.some((shape, index) => shape !== project.shapes[index])) apply({ ...project, shapes })
   }
 

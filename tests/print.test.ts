@@ -60,7 +60,7 @@ describe('sheet layout', () => {
         text: 'Существующее плодовое дерево возле восточной границы участка',
         sizeMm: 3.2, angle: 0,
       }],
-    }, defaultPrintSettings, font.measure)
+    }, { ...defaultPrintSettings, orientation: 'portrait' }, font.measure)
     expect(labelled.fits).toBe(true)
     expect(labelled.denominator).toBeGreaterThan(200)
     const tree = catalog.find(({ family }) => family === 'tree')!
@@ -208,4 +208,19 @@ it('writes the configured stamp and territory balance into the PDF within the sh
       expect(mark.position.x + font.measure(mark.text, mark.size)).toBeLessThanOrEqual(sheet.width - sheet.marginMm + .01)
     }
   } finally { await pdf.destroy() }
+})
+
+it('places the scale bar and 100 mm control line on a single footer row on A4 portrait', () => {
+  const project = createProject(20_000, 30_000)
+  const sheet = buildSheet(project, { ...defaultPrintSettings, format: 'A4', orientation: 'portrait', denominator: 200 }, font.measure)
+  const footerLines = sheet.sheetMarks.filter(
+    (mark): mark is Extract<typeof mark, { kind: 'line' }> =>
+      mark.kind === 'line' && Math.abs(mark.start.y - mark.end.y) < 0.01 && mark.start.y > sheet.planArea.top + sheet.planArea.height,
+  )
+  const controlLine = footerLines.find((line) => Math.abs(Math.abs(line.end.x - line.start.x) - 100) < 0.01)
+  const scaleLine = footerLines.find((line) => Math.abs(line.start.x - sheet.marginMm) < 0.01 && Math.abs(line.end.x - line.start.x) <= 45)
+  expect(controlLine).toBeDefined()
+  expect(scaleLine).toBeDefined()
+  expect(controlLine!.start.y).toBeCloseTo(scaleLine!.start.y, 4)
+  expect(sheet.planArea.height).toBeGreaterThan(235)
 })

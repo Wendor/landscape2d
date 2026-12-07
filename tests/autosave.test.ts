@@ -83,3 +83,41 @@ it('logs a failed write and retries the document on the next flush', async () =>
     vi.useRealTimers()
   }
 })
+
+it('throttles thumbnail generation across rapid saves and refreshes it on close', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-08T10:00:00Z'))
+  const store = new ProjectStore()
+  const first = createProject(20_000, 30_000)
+  const second = { ...first, title: 'Обновлённый план' }
+  const third = { ...first, title: 'Финальный план' }
+  vi.spyOn(store, 'read').mockResolvedValue(undefined)
+  const write = vi.spyOn(store, 'write').mockImplementation(async () => write.mock.calls.length)
+  const buildThumbnail = vi.fn((doc) => `thumb:${doc.title}`)
+
+  const autosave = new Autosave(store, () => {}, buildThumbnail, 15_000)
+  try {
+    autosave.open(first, null)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(buildThumbnail).toHaveBeenCalledTimes(1)
+    expect(write).toHaveBeenNthCalledWith(1, first, null, 'thumb:План участка')
+
+    vi.advanceTimersByTime(1000)
+    autosave.schedule(second)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(buildThumbnail).toHaveBeenCalledTimes(1)
+    expect(write).toHaveBeenNthCalledWith(2, second, 1)
+
+    vi.advanceTimersByTime(1000)
+    autosave.schedule(third)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(buildThumbnail).toHaveBeenCalledTimes(1)
+
+    await autosave.close()
+    expect(buildThumbnail).toHaveBeenCalledTimes(2)
+    expect(write).toHaveBeenLastCalledWith(third, 3, 'thumb:Финальный план')
+  } finally {
+    await autosave.close()
+    vi.useRealTimers()
+  }
+})

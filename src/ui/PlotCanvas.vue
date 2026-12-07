@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowReactive, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowReactive, useId, watch } from 'vue'
 import { classifyWheelAction, fitCamera, screenToWorld, worldToScreen, zoomAt } from '../editor/camera'
 import type { Camera, Viewport, WheelGestureState } from '../editor/camera'
 import type { Annotation, DimensionAnchor } from '../domain/annotations'
@@ -128,8 +128,37 @@ const emit = defineEmits<{
 
 const field = ref<HTMLElement>()
 const canvasSurface = ref<HTMLElement>()
+const compassRef = ref<HTMLElement>()
+const compassButtonRef = ref<HTMLButtonElement>()
+const zoomPickerRef = ref<HTMLElement>()
+const zoomInputRef = ref<HTMLInputElement>()
 const viewport = ref<Viewport>({ width: 0, height: 0 })
 const zoom = ref(1)
+const zoomMenuOpen = ref(false)
+const zoomDraft = ref('100')
+const zoomPresets = [25, 50, 75, 100, 150, 200, 300, 400, 800] as const
+const compassMenuOpen = ref(false)
+const northDraft = ref('0')
+const compassPresets = [
+  { label: 'С', angle: 0 },
+  { label: 'СВ', angle: 45 },
+  { label: 'В', angle: 90 },
+  { label: 'ЮВ', angle: 135 },
+  { label: 'Ю', angle: 180 },
+  { label: 'ЮЗ', angle: 225 },
+  { label: 'З', angle: 270 },
+  { label: 'СЗ', angle: 315 },
+] as const
+const northDirections = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'] as const
+const northDeg = computed(() => (((props.northAngle ?? 0) % 360) + 360) % 360)
+const northDirectionLabel = computed(() => northDirections[Math.round(northDeg.value / 45) % 8])
+const northTextPos = computed(() => {
+  const rad = northDeg.value * Math.PI / 180
+  return {
+    x: 22 + 16.5 * Math.sin(rad),
+    y: 22 - 16.5 * Math.cos(rad),
+  }
+})
 const camera = ref<Camera>({ scale: 1, offset: { x: 0, y: 0 } })
 const committedCamera = ref<Camera>({ scale: 1, offset: { x: 0, y: 0 } })
 const patternScope = useId()
@@ -841,6 +870,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', resetSpace)
+  window.addEventListener('pointerdown', onWindowPointerDown, true)
 })
 
 onUnmounted(() => {
@@ -848,6 +878,7 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onKeyDown)
   window.removeEventListener('keyup', onKeyUp)
   window.removeEventListener('blur', resetSpace)
+  window.removeEventListener('pointerdown', onWindowPointerDown, true)
   stopWindowGuideListeners()
   clearTimeout(cameraCommitTimer)
   if (wheelFrame) cancelAnimationFrame(wheelFrame)
@@ -914,7 +945,23 @@ function startExistingGuide(guide: UserGuide, event: PointerEvent) {
   window.addEventListener('pointercancel', onWindowGuideEnd)
 }
 
+function onWindowPointerDown(event: PointerEvent) {
+  const target = event.target
+  if (compassMenuOpen.value && !(target instanceof Node && compassRef.value?.contains(target))) {
+    compassMenuOpen.value = false
+  }
+  if (zoomMenuOpen.value && !(target instanceof Node && zoomPickerRef.value?.contains(target))) {
+    zoomMenuOpen.value = false
+  }
+}
+
 function onKeyDown(event: KeyboardEvent) {
+  if (event.code === 'Escape' && (compassMenuOpen.value || zoomMenuOpen.value)) {
+    compassMenuOpen.value = false
+    zoomMenuOpen.value = false
+    event.stopPropagation()
+    return
+  }
   if (props.preview || event.code !== 'Space' || event.defaultPrevented) return
   const target = event.target
   if (target instanceof Element && target.closest(
@@ -944,6 +991,98 @@ function changeZoom(factor: number, anchor = {
   camera.value = zoomAt(camera.value, anchor, next / zoom.value)
   zoom.value = next
   scheduleCameraCommit()
+}
+
+function setZoom(targetZoom: number) {
+  const clamped = Math.min(20, Math.max(0.1, targetZoom))
+  changeZoom(clamped / zoom.value)
+}
+
+async function toggleZoomMenu() {
+  compassMenuOpen.value = false
+  zoomMenuOpen.value = !zoomMenuOpen.value
+  if (zoomMenuOpen.value) {
+    zoomDraft.value = String(Math.round(zoom.value * 100))
+    await nextTick()
+    zoomInputRef.value?.focus()
+    zoomInputRef.value?.select()
+  }
+}
+
+function applyZoomPreset(percent: number) {
+  setZoom(percent / 100)
+  zoomMenuOpen.value = false
+}
+
+function applyZoomInput() {
+  const raw = String(zoomDraft.value).trim().replace(',', '.')
+  if (!raw) return
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed <= 0) return
+  setZoom(parsed / 100)
+  zoomMenuOpen.value = false
+}
+
+let compassDrag: { pointer: number; start: Point; moved: boolean } | undefined
+let suppressCompassClick = false
+
+function compassAngleFromPointer(clientX: number, clientY: number, step: number) {
+  const button = compassButtonRef.value
+  if (!button) return 0
+  const rect = button.getBoundingClientRect()
+  const cx = rect.left + rect.width / 2
+  const cy = rect.top + rect.height / 2
+  const raw = (Math.atan2(clientX - cx, -(clientY - cy)) * 180 / Math.PI + 360) % 360
+  return (Math.round(raw / step) * step) % 360
+}
+
+function onCompassPointerDown(event: PointerEvent) {
+  if (event.button !== 0 || !compassButtonRef.value) return
+  compassDrag = { pointer: event.pointerId, start: { x: event.clientX, y: event.clientY }, moved: false }
+  compassButtonRef.value.setPointerCapture(event.pointerId)
+}
+
+function onCompassPointerMove(event: PointerEvent) {
+  if (!compassDrag || compassDrag.pointer !== event.pointerId) return
+  if (!compassDrag.moved && Math.hypot(event.clientX - compassDrag.start.x, event.clientY - compassDrag.start.y) < 4) return
+  compassDrag.moved = true
+  emit('rotateNorth', compassAngleFromPointer(event.clientX, event.clientY, event.shiftKey ? 15 : 5))
+}
+
+function onCompassPointerUp(event: PointerEvent) {
+  if (!compassDrag || compassDrag.pointer !== event.pointerId) return
+  if (compassDrag.moved) suppressCompassClick = true
+  compassDrag = undefined
+}
+
+function onCompassClick(event: MouseEvent) {
+  if (suppressCompassClick) {
+    suppressCompassClick = false
+    return
+  }
+  emit('rotateNorth', (northDeg.value + (event.shiftKey ? -15 : 15) + 360) % 360)
+}
+
+function toggleCompassMenu() {
+  zoomMenuOpen.value = false
+  compassMenuOpen.value = !compassMenuOpen.value
+  if (compassMenuOpen.value) {
+    northDraft.value = String(Math.round(northDeg.value))
+  }
+}
+
+function applyNorthPreset(angle: number) {
+  emit('rotateNorth', angle)
+  compassMenuOpen.value = false
+}
+
+function applyNorthInput() {
+  const raw = String(northDraft.value).trim().replace(',', '.')
+  if (!raw) return
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed)) return
+  emit('rotateNorth', ((parsed % 360) + 360) % 360)
+  compassMenuOpen.value = false
 }
 
 let wheelGesture: WheelGestureState = { lastTime: -Infinity }
@@ -2218,41 +2357,130 @@ defineExpose({
           </svg>
         </div>
 
-        <button
+        <div
           v-if="!preview"
-          type="button"
-          class="canvas-compass"
-          aria-label="Компас севера"
-          :title="`Север: ${Math.round(northAngle ?? 0)}° · Клик: +15°, Shift+клик: −15°, двойной клик: 0°`"
-          @click="emit('rotateNorth', ((northAngle ?? 0) + ($event.shiftKey ? -15 : 15) + 360) % 360)"
-          @dblclick.stop="emit('rotateNorth', 0)"
+          ref="compassRef"
+          class="canvas-compass-widget"
         >
-          <svg
-            viewBox="0 0 36 36"
-            aria-hidden="true"
-            :style="{ transform: `rotate(${northAngle ?? 0}deg)` }"
+          <button
+            ref="compassButtonRef"
+            type="button"
+            class="canvas-compass"
+            aria-label="Компас севера"
+            :title="`Север: ${Math.round(northDeg)}° · Потяните по кругу или щёлкните (+15°, Shift: −15°, двойной клик: 0°)`"
+            @pointerdown="onCompassPointerDown"
+            @pointermove="onCompassPointerMove"
+            @pointerup="onCompassPointerUp"
+            @pointercancel="onCompassPointerUp"
+            @click="onCompassClick"
+            @dblclick.stop="emit('rotateNorth', 0)"
           >
-            <circle
-              cx="18"
-              cy="18"
-              r="15"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.2"
-              opacity="0.4"
-            />
-            <path
-              d="M18 4L21.5 18L18 15.5L14.5 18Z"
-              fill="var(--accent)"
-            />
-            <path
-              d="M18 32L21 18L18 20L15 18Z"
-              fill="currentColor"
-              opacity="0.45"
-            />
-          </svg>
-          <span class="compass-letter">С</span>
-        </button>
+            <svg
+              viewBox="0 0 44 44"
+              aria-hidden="true"
+            >
+              <circle
+                cx="22"
+                cy="22"
+                r="19"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                opacity="0.22"
+              />
+              <circle
+                cx="22"
+                cy="22"
+                r="12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                opacity="0.35"
+              />
+              <path
+                d="M22 8v2.5M22 33.5V36M8 22h2.5M33.5 22H36"
+                stroke="currentColor"
+                stroke-width="1"
+                opacity="0.35"
+              />
+              <g :transform="`rotate(${northDeg} 22 22)`">
+                <path
+                  d="M22 10L25.2 22L22 19.6L18.8 22Z"
+                  fill="var(--accent)"
+                />
+                <path
+                  d="M22 34L24.8 22L22 23.8L19.2 22Z"
+                  fill="currentColor"
+                  opacity="0.45"
+                />
+              </g>
+              <text
+                class="compass-north-text"
+                :x="northTextPos.x"
+                :y="northTextPos.y"
+                text-anchor="middle"
+                dominant-baseline="central"
+              >С</text>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="compass-angle-pill"
+            aria-label="Настройка направления севера"
+            aria-haspopup="dialog"
+            :aria-expanded="compassMenuOpen"
+            title="Выбрать направление севера по сторонам света или ввести угол"
+            @click="toggleCompassMenu"
+          >
+            {{ northDirectionLabel }} {{ Math.round(northDeg) }}°
+          </button>
+          <div
+            v-if="compassMenuOpen"
+            class="compass-popover"
+            role="dialog"
+            aria-label="Направление севера"
+          >
+            <div class="compass-presets">
+              <button
+                v-for="item in compassPresets"
+                :key="item.angle"
+                type="button"
+                class="toolbar-button compact"
+                :aria-pressed="Math.round(northDeg) === item.angle"
+                @click="applyNorthPreset(item.angle)"
+              >
+                {{ item.label }} {{ item.angle }}°
+              </button>
+            </div>
+            <form
+              class="compass-form"
+              @submit.prevent="applyNorthInput"
+            >
+              <input
+                v-model="northDraft"
+                type="number"
+                min="0"
+                max="359"
+                step="1"
+                aria-label="Угол севера в градусах"
+              >
+              <span>°</span>
+              <button
+                type="submit"
+                class="primary-button compact"
+              >
+                OK
+              </button>
+              <button
+                type="button"
+                class="toolbar-button compact"
+                @click="applyNorthPreset(0)"
+              >
+                0°
+              </button>
+            </form>
+          </div>
+        </div>
 
         <div
           v-if="hudBadge"
@@ -2323,10 +2551,70 @@ defineExpose({
         >
           −
         </button>
-        <span
-          aria-label="Масштаб просмотра"
-          role="status"
-        >{{ Math.round(zoom * 100) }} %</span>
+        <div
+          ref="zoomPickerRef"
+          class="zoom-picker"
+        >
+          <button
+            type="button"
+            class="zoom-value-button"
+            aria-label="Масштаб просмотра"
+            role="status"
+            aria-haspopup="dialog"
+            :aria-expanded="zoomMenuOpen"
+            title="Выбрать масштаб или ввести точный процент"
+            @click="toggleZoomMenu"
+          >
+            {{ Math.round(zoom * 100) }} %
+          </button>
+          <div
+            v-if="zoomMenuOpen"
+            class="zoom-popover"
+            role="dialog"
+            aria-label="Выбор масштаба"
+          >
+            <form
+              class="zoom-custom-form"
+              @submit.prevent="applyZoomInput"
+            >
+              <input
+                ref="zoomInputRef"
+                v-model="zoomDraft"
+                type="number"
+                min="10"
+                max="2000"
+                step="1"
+                aria-label="Масштаб в процентах"
+              >
+              <span>%</span>
+              <button
+                type="submit"
+                class="primary-button compact"
+              >
+                OK
+              </button>
+            </form>
+            <div class="zoom-presets">
+              <button
+                v-for="preset in zoomPresets"
+                :key="preset"
+                type="button"
+                class="toolbar-button compact zoom-preset-btn"
+                :aria-pressed="Math.round(zoom * 100) === preset"
+                @click="applyZoomPreset(preset)"
+              >
+                {{ preset }} %
+              </button>
+            </div>
+            <button
+              type="button"
+              class="toolbar-button compact"
+              @click="fit(); zoomMenuOpen = false"
+            >
+              Весь участок (100 %)
+            </button>
+          </div>
+        </div>
         <button
           type="button"
           class="zoom-step"

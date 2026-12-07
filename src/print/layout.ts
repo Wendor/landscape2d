@@ -71,9 +71,15 @@ function compose(
   const [width, height] = orientation === 'portrait' ? size : [size[1], size[0]]
   const margin = settings.marginMm
   const insideWidth = width - 2 * margin
+  const groundMm = 40 * denominator
+  const base = 10 ** Math.floor(Math.log10(groundMm))
+  const scaleLengthMm = ([5, 2, 1].find((factor) => factor * base <= groundMm) ?? 1) * base
+  const scalePaperMm = scaleLengthMm / denominator
+  const singleLineFooter = insideWidth >= scalePaperMm + 16 + CONTROL_LENGTH_MM
+  const footerHeight = singleLineFooter ? 14 : FOOTER_HEIGHT_MM
   const title = wrapText(project.title || 'План участка', insideWidth - (settings.north ? 25 : 0), measure, TITLE_SIZE_MM)
   const planTop = margin + Math.max(title.length * TITLE_LEADING_MM + 9, settings.north ? 20 : 0)
-  const footerTop = height - margin - FOOTER_HEIGHT_MM - (settings.stamp ? 28 : 0)
+  const footerTop = height - margin - footerHeight - (settings.stamp ? 28 : 0)
   const groups = settings.legend ? plantingLegend(project) : []
   const legendSize = 3.2
   const legend = groups.map((group) => ({
@@ -199,24 +205,37 @@ function compose(
       )
     }
 
-    const groundMm = 40 * denominator
-    const base = 10 ** Math.floor(Math.log10(groundMm))
-    const scaleLengthMm = ([5, 2, 1].find((factor) => factor * base <= groundMm) ?? 1) * base
-    const scalePaperMm = scaleLengthMm / denominator
-    const scaleY = footerTop + 6
-    line(margin, scaleY, margin + scalePaperMm, scaleY, .25)
-    line(margin, scaleY - 1, margin, scaleY + 1, .25)
-    line(margin + scalePaperMm, scaleY - 1, margin + scalePaperMm, scaleY + 1, .25)
-    sheetMarks.push(
-      paperText('0', { x: margin, y: scaleY - 2 }, 3),
-      paperText(formatMetres(scaleLengthMm), { x: margin + scalePaperMm, y: scaleY - 2 }, 3),
-    )
+    if (singleLineFooter) {
+      const barY = footerTop + 7
+      line(margin, barY, margin + scalePaperMm, barY, .25)
+      line(margin, barY - 1, margin, barY + 1, .25)
+      line(margin + scalePaperMm, barY - 1, margin + scalePaperMm, barY + 1, .25)
+      sheetMarks.push(
+        paperText('0', { x: margin, y: barY - 2 }, 3),
+        paperText(formatMetres(scaleLengthMm), { x: margin + scalePaperMm, y: barY - 2 }, 3),
+      )
 
-    const controlY = footerTop + 16
-    line(margin, controlY, margin + CONTROL_LENGTH_MM, controlY, .25)
-    line(margin, controlY - 1, margin, controlY + 1, .25)
-    line(margin + CONTROL_LENGTH_MM, controlY - 1, margin + CONTROL_LENGTH_MM, controlY + 1, .25)
-    sheetMarks.push(paperText('Контрольный отрезок 100 мм', { x: margin, y: controlY + 6 }, 3))
+      const controlX = width - margin - CONTROL_LENGTH_MM
+      line(controlX, barY, controlX + CONTROL_LENGTH_MM, barY, .25)
+      line(controlX, barY - 1, controlX, barY + 1, .25)
+      line(controlX + CONTROL_LENGTH_MM, barY - 1, controlX + CONTROL_LENGTH_MM, barY + 1, .25)
+      sheetMarks.push(paperText('Контрольный отрезок 100 мм', { x: controlX, y: barY - 2 }, 3))
+    } else {
+      const scaleY = footerTop + 6
+      line(margin, scaleY, margin + scalePaperMm, scaleY, .25)
+      line(margin, scaleY - 1, margin, scaleY + 1, .25)
+      line(margin + scalePaperMm, scaleY - 1, margin + scalePaperMm, scaleY + 1, .25)
+      sheetMarks.push(
+        paperText('0', { x: margin, y: scaleY - 2 }, 3),
+        paperText(formatMetres(scaleLengthMm), { x: margin + scalePaperMm, y: scaleY - 2 }, 3),
+      )
+
+      const controlY = footerTop + 16
+      line(margin, controlY, margin + CONTROL_LENGTH_MM, controlY, .25)
+      line(margin, controlY - 1, margin, controlY + 1, .25)
+      line(margin + CONTROL_LENGTH_MM, controlY - 1, margin + CONTROL_LENGTH_MM, controlY + 1, .25)
+      sheetMarks.push(paperText('Контрольный отрезок 100 мм', { x: margin, y: controlY + 6 }, 3))
+    }
   }
   return { width, height, orientation, denominator, fits: !error, error, marginMm: margin, planArea, plan, sheetMarks }
 }

@@ -4,7 +4,7 @@ import type { ProjectDocument } from '../src/domain/project'
 import { createObject, visibleObjects } from '../src/domain/scene'
 import { visibleAnnotations } from '../src/domain/annotations'
 import { makeShape, distance } from '../src/geometry/primitives'
-import { findTopShapeAtPoint, moveShapeInOrder, objectsInBounds, pointInShape, pruneEmptyGroups, transformSelection } from '../src/editor/selection'
+import { findTopShapeAtPoint, moveObjectToLayerEdge, moveShapeInOrder, objectsInBounds, pointInShape, pruneEmptyGroups, transformSelection } from '../src/editor/selection'
 import { useSelection } from '../src/editor/useSelection'
 
 function mark(x: number, y: number) {
@@ -112,4 +112,19 @@ it('applies cascade group/object visibility and locking, creates/dissolves cross
   selection.ungroupSelection(created!.id)
   expect(doc.groups).toHaveLength(0)
   expect(pruneEmptyGroups(doc).groups).toHaveLength(0)
+})
+
+it('moves an object to the front or back edge within its layer', () => {
+  const s1 = { ...createObject({ id: 's1', kind: 'rectangle', origin: { x: 0, y: 0 }, widthMm: 1000, lengthMm: 1000, angle: 0 }, 'surfaces'), name: 'S1' }
+  const b1 = { ...createObject({ id: 'b1', kind: 'rectangle', origin: { x: 0, y: 0 }, widthMm: 1000, lengthMm: 1000, angle: 0 }, 'buildings'), name: 'B1' }
+  const s2 = { ...createObject({ id: 's2', kind: 'rectangle', origin: { x: 0, y: 0 }, widthMm: 1000, lengthMm: 1000, angle: 0 }, 'surfaces'), name: 'S2' }
+  const s3 = { ...createObject({ id: 's3', kind: 'rectangle', origin: { x: 0, y: 0 }, widthMm: 1000, lengthMm: 1000, angle: 0 }, 'surfaces'), name: 'S3' }
+  const shapes = [s1, b1, s2, s3]
+
+  const toFront = moveObjectToLayerEdge(shapes, 's1', 'front')
+  expect(toFront.filter((item) => item.layerId === 'surfaces').map(({ id }) => id)).toEqual(['s2', 's3', 's1'])
+  expect(moveObjectToLayerEdge(toFront, 's1', 'front')).toEqual(toFront)
+
+  const toBack = moveObjectToLayerEdge(toFront, 's1', 'back')
+  expect(toBack.filter((item) => item.layerId === 'surfaces').map(({ id }) => id)).toEqual(['s1', 's2', 's3'])
 })

@@ -6,7 +6,7 @@ import type { Layer, LayerId, ObjectFamily, ObjectLabelOptions, SceneObject, Sha
 import type { Point } from '../domain/shapes'
 import { parseLength } from '../domain/units'
 import { selectionBounds } from '../editor/selection'
-import type { AlignKind, DistributeKind, FlipAxis } from '../editor/layout'
+import type { AlignKind, DistributeKind } from '../editor/layout'
 import { shapeBounds, shapeMetrics } from '../geometry/primitives'
 import { canUnionShapes } from '../geometry/booleanOps'
 import { formatMeasurement, formatMetres } from '../domain/units'
@@ -16,14 +16,13 @@ import ArrayPanel from './ArrayPanel.vue'
 import { contourIssue } from '../geometry/primitives'
 import ObjectLabelsForm from './ObjectLabelsForm.vue'
 
-const props = defineProps<{ objects: SceneObject[]; layers: Layer[]; eyedropper?: boolean; notesWritable: boolean }>()
+const props = defineProps<{ objects: SceneObject[]; layers: Layer[]; notesWritable: boolean }>()
 const emit = defineEmits<{
   update: [attributes: Partial<Pick<SceneObject, 'name' | 'layerId'> & ObjectLabelOptions>, style?: Partial<ShapeStyle>]
   transform: [delta: Point, angle: number]
   contour: []
   replace: [shape: SceneObject]
   sample: [shape: SceneObject, name: string]
-  eyedropper: []
   rectify: []
   union: []
   boolean: [op: 'difference' | 'intersection']
@@ -32,8 +31,6 @@ const emit = defineEmits<{
   offset: [distanceMm: number]
   align: [kind: AlignKind]
   distribute: [kind: DistributeKind]
-  flip: [axis: FlipAxis]
-  selectSimilar: []
 }>()
 
 function toggleSmooth() {
@@ -67,6 +64,14 @@ const offsetDistance = ref('1')
 const unique = computed(() => props.objects.length === 1 ? props.objects[0] : undefined)
 const canSplitByShape = computed(() => props.objects.length === 2 && props.objects.every(({ kind, plant }) => kind !== 'line' && !plant))
 const canOffset = computed(() => props.objects.length === 1 && props.objects[0].kind !== 'line' && !props.objects[0].plant)
+const hasInspectorActions = computed(() =>
+  (props.objects.length === 1 && !props.objects[0].plant)
+  || (props.objects.length === 2 && props.objects.every(({ kind, plant }) => kind !== 'line' && !plant))
+  || props.objects.some(({ kind }) => kind !== 'circle')
+  || canUnionShapes(props.objects)
+  || canSplitByShape.value
+  || props.objects.length >= 2,
+)
 
 function runOffset(sign: 1 | -1) {
   const parsed = parseLength(offsetDistance.value)
@@ -155,6 +160,7 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
       {{ unique ? 'Свойства объекта' : `Выбрано: ${objects.length}` }}
     </h2>
     <div
+      v-if="hasInspectorActions"
       class="inspector-actions"
       role="group"
       aria-label="Действия с выделением"
@@ -192,22 +198,6 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
         >
           Разделить по контуру
         </button>
-        <button
-          type="button"
-          class="toolbar-button"
-          @click="emit('selectSimilar')"
-        >
-          Выбрать похожие
-        </button>
-        <button
-          type="button"
-          class="toolbar-button"
-          :aria-pressed="eyedropper"
-          title="Взять стиль с другой фигуры на холсте (I)"
-          @click="emit('eyedropper')"
-        >
-          {{ eyedropper ? 'Щёлкните образец на холсте…' : 'Пипетка стиля (I)' }}
-        </button>
       </div>
       <div
         v-if="objects.length === 2 && canUnionShapes(objects)"
@@ -229,27 +219,11 @@ function numberStyle(property: 'opacity' | 'strokeOpacity' | 'strokeMm', event: 
           Пересечение фигур
         </button>
       </div>
-      <div class="drawing-actions">
-        <div class="inline-actions">
-          <button
-            type="button"
-            class="toolbar-button"
-            title="Отразить по горизонтали"
-            @click="emit('flip', 'horizontal')"
-          >
-            Отразить ↔
-          </button>
-          <button
-            type="button"
-            class="toolbar-button"
-            title="Отразить по вертикали"
-            @click="emit('flip', 'vertical')"
-          >
-            Отразить ↕
-          </button>
-        </div>
+      <div
+        v-if="objects.length >= 2"
+        class="drawing-actions"
+      >
         <div
-          v-if="objects.length >= 2"
           class="align-grid"
           role="group"
           aria-label="Выравнивание объектов"

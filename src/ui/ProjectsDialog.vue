@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { formatMeasurement } from '../domain/units'
 import { shapeMetrics } from '../geometry/primitives'
+import { renderProjectThumbnail } from '../render/thumbnail'
 import type { SavedProject } from '../storage/indexedDb'
 
 defineProps<{
@@ -21,6 +22,10 @@ const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeSt
 
 function formatUpdated(timestamp?: number) {
   return timestamp ? dateFormat.format(timestamp) : ''
+}
+
+function projectThumbnail(item: SavedProject) {
+  return item.thumbnail ?? renderProjectThumbnail(item.document)
 }
 
 onMounted(() => {
@@ -73,6 +78,13 @@ onMounted(() => {
           class="project-row"
           :class="{ current: item.document.id === currentId }"
         >
+          <img
+            class="project-thumb"
+            :src="projectThumbnail(item)"
+            alt=""
+            width="64"
+            height="46"
+          >
           <div class="project-row-info">
             <div class="project-row-title">
               <strong>{{ item.document.title || 'Без названия' }}</strong>

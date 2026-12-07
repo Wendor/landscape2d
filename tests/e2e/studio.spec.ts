@@ -508,3 +508,104 @@ test('pans zoomed scene via GPU layer transform without rebuilding grid paths or
   await expect(drawing.locator('.world-stage')).not.toHaveAttribute('transform', stageBefore ?? '')
   await expect(sceneLayer).toHaveAttribute('style', /translate3d\(0px, 0px, 0px?\)/u)
 })
+
+test('shows recent projects with thumbnails on start screen and organizes topbar and options bar actions', async ({ page }) => {
+  const project = createProject(20_000, 30_000)
+  project.title = 'Сад у дома'
+  const lawn = {
+    ...createObject({ id: 'lawn-1', kind: 'rectangle', origin: { x: 1000, y: 1000 }, widthMm: 6000, lengthMm: 5000, angle: 0 }, 'surfaces'),
+    name: 'Газон',
+  }
+  const terrace = {
+    ...createObject({ id: 'terrace-1', kind: 'rectangle', origin: { x: 2000, y: 2000 }, widthMm: 4000, lengthMm: 3000, angle: 0 }, 'surfaces'),
+    name: 'Терраса',
+  }
+  project.shapes = [lawn, terrace]
+
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'sad.landplan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(serializeProject(project)),
+  })
+  await expect(page.getByText('Сохранено', { exact: true })).toBeVisible()
+
+  const exportBtn = page.getByRole('button', { name: 'Экспорт изображения', exact: true })
+  await expect(exportBtn.locator('svg')).toHaveCount(1)
+
+  const topbar = page.locator('.topbar')
+  await expect(topbar.getByRole('button', { name: 'Отменить' })).toHaveCount(0)
+
+  const optionsBar = page.getByRole('region', { name: 'Параметры инструмента' })
+  await expect(optionsBar.locator('.options-main').getByRole('button', { name: 'Отменить' })).toBeVisible()
+  await expect(optionsBar.locator('.options-main').getByRole('button', { name: 'Повторить' })).toBeVisible()
+  await expect(optionsBar.locator('.options-right').getByRole('checkbox', { name: 'Рамка трансформации' })).toBeVisible()
+
+  await page.getByRole('region', { name: 'Слои' }).getByRole('button', { name: 'Газон', exact: true }).click()
+  await expect(optionsBar.getByRole('button', { name: 'Отразить ↔' })).toBeVisible()
+  await expect(optionsBar.getByRole('button', { name: 'Пипетка стиля (I)' })).toBeVisible()
+  await optionsBar.getByRole('button', { name: 'На передний план' }).click()
+  await optionsBar.getByRole('button', { name: 'На задний план' }).click()
+
+  const inspector = page.getByRole('region', { name: 'Свойства выделения' })
+  await expect(inspector.getByRole('button', { name: 'Пипетка стиля (I)' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Новый проект', exact: true }).click()
+  const startPanel = page.locator('.start-panel')
+  await expect(startPanel.locator('hr.start-divider')).toBeVisible()
+  const recentCard = startPanel.getByRole('button', { name: 'Продолжить: Сад у дома' })
+  await expect(recentCard).toBeVisible()
+  const thumb = recentCard.locator('img.project-thumb')
+  await expect(thumb).toHaveAttribute('src', /^data:image\/svg\+xml/u)
+})
+
+test('exits note mode when selecting an object, arranges topbar icons, and supports interactive compass and zoom presets', async ({ page }) => {
+  const project = createProject(20_000, 30_000)
+  project.shapes = [
+    {
+      ...createObject({ id: 'lawn-z', kind: 'rectangle', origin: { x: 1000, y: 1000 }, widthMm: 6000, lengthMm: 5000, angle: 0 }, 'surfaces'),
+      name: 'Газон',
+    },
+  ]
+  project.annotations = [
+    { id: 'note-1', kind: 'text', text: 'Метка', position: { x: 5000, y: 5000 }, sizeMm: 3, angle: 0 },
+  ]
+
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'ux.landplan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(serializeProject(project)),
+  })
+
+  const exportBtn = page.getByRole('button', { name: 'Экспорт изображения', exact: true })
+  const printBtn = page.getByRole('button', { name: 'Печать', exact: true })
+  const balanceBtn = page.getByRole('button', { name: 'Баланс территории', exact: true })
+  await expect(exportBtn).toHaveText('')
+  expect((await balanceBtn.boundingBox())!.x).toBeGreaterThan((await printBtn.boundingBox())!.x)
+
+  const layers = page.getByRole('region', { name: 'Слои' })
+  await layers.getByRole('button', { name: 'Метка', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Параметры подписи' })).toBeVisible()
+  await layers.getByRole('button', { name: 'Газон', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Параметры подписи' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Свойства объекта' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Настройка направления севера' }).click()
+  const compassDialog = page.getByRole('dialog', { name: 'Направление севера' })
+  await compassDialog.getByRole('button', { name: 'В 90°' }).click()
+  await expect(page.getByRole('button', { name: 'Настройка направления севера' })).toContainText('В 90°')
+  const northX = await page.locator('.canvas-compass .compass-north-text').getAttribute('x')
+  expect(Number(northX)).toBeGreaterThan(30)
+
+  const zoomBtn = page.getByLabel('Масштаб просмотра')
+  await zoomBtn.click()
+  const zoomDialog = page.getByRole('dialog', { name: 'Выбор масштаба' })
+  await zoomDialog.getByRole('button', { name: '200 %', exact: true }).click()
+  await expect(zoomBtn).toHaveText('200 %')
+
+  await zoomBtn.click()
+  await zoomDialog.getByLabel('Масштаб в процентах').fill('175')
+  await zoomDialog.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect(zoomBtn).toHaveText('175 %')
+})

@@ -7,7 +7,8 @@ export default defineConfig({
   plugins: [
     vue(),
     VitePWA({
-      injectRegister: 'script',
+      registerType: 'autoUpdate',
+      injectRegister: null,
       manifest: {
         name: 'Ландшафтный план 2D',
         short_name: 'План участка',
@@ -22,7 +23,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
         clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{html,js,css,ttf,txt}'],
       },
     }),

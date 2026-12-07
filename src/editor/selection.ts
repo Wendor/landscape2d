@@ -115,6 +115,23 @@ export function shiftObjectOrder(shapes: readonly SceneObject[], id: string, dir
   return [...shapes]
 }
 
+export function moveObjectToLayerEdge(shapes: readonly SceneObject[], id: string, edge: 'front' | 'back') {
+  const index = shapes.findIndex((shape) => id === shape.id)
+  if (index < 0) return [...shapes]
+  const layerId = shapes[index].layerId
+  const layerIndices = shapes.reduce<number[]>((list, shape, i) => {
+    if (shape.layerId === layerId) list.push(i)
+    return list
+  }, [])
+  if (layerIndices.length < 2) return [...shapes]
+  const targetPosition = edge === 'front' ? layerIndices[layerIndices.length - 1] : layerIndices[0]
+  if (targetPosition === index) return [...shapes]
+  const updated = [...shapes]
+  const [removed] = updated.splice(index, 1)
+  updated.splice(targetPosition, 0, removed)
+  return updated
+}
+
 export function pointInShape(point: Point, shape: SceneObject): boolean {
   if (shape.kind === 'rectangle') {
     const local = shape.angle ? rotatePoint(point, shape.origin, -shape.angle) : point

@@ -13,10 +13,12 @@ import { notesLayerVisible } from '../domain/annotations'
 import { useAnnotations } from '../editor/useAnnotations'
 import type { PlotStyle, ProjectDocument } from '../domain/project'
 import type { DrawingTool, Line, Point, Polygon, Rectangle } from '../domain/shapes'
+import type { Bounds } from '../geometry/primitives'
 import {
   buildPolygon, distance, editLineVertex, editVertex, geometryToleranceMm, makeShape, polygonIssue, shapeBounds, shapeMetrics, shapeVertices,
 } from '../geometry/primitives'
 import { denominators } from '../print/layout'
+import { renderProjectThumbnail } from '../render/thumbnail'
 import type { PrintSettings } from '../domain/printSettings'
 import { formatMeasurement, formatMetres, parseLength } from '../domain/units'
 import { booleanShapes, canUnionShapes, unionShapes, splitShapeByShape } from '../geometry/booleanOps'
@@ -33,6 +35,7 @@ import type { SharedSeamEntry } from '../geometry/topology'
 import { formatShortcut } from '../editor/shortcuts'
 import { parseDirectInput } from '../editor/directInput'
 import type { UserGuide } from '../editor/snapping'
+import { setupPwaUpdate } from '../pwa'
 import PlotSizeForm from './PlotSizeForm.vue'
 import PlotCanvas from './PlotCanvas.vue'
 import ViewPresets from './ViewPresets.vue'
@@ -147,9 +150,26 @@ const editingTitle = ref(false)
 const titleInput = ref<HTMLInputElement>()
 const titleDraft = ref('')
 const savedProjects = shallowRef<SavedProject[]>([])
+const recentProjects = computed(() => savedProjects.value.slice(0, 4))
+const recentDateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
+const thumbnailCache = new Map<string, string>()
+
+function projectThumbnail(item: SavedProject) {
+  if (item.thumbnail) return item.thumbnail
+  const key = `${item.document.id}:${item.revision}`
+  const cached = thumbnailCache.get(key)
+  if (cached) return cached
+  const generated = renderProjectThumbnail(item.document)
+  if (thumbnailCache.size >= 32) thumbnailCache.clear()
+  thumbnailCache.set(key, generated)
+  return generated
+}
+
 const showProjects = ref(false)
 const showBalance = ref(false)
 const showShortcuts = ref(false)
+const updateReady = ref(false)
+let stopPwaUpdate: (() => void) | undefined
 const toast = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -264,7 +284,6 @@ const pairNames = computed<readonly [string, string] | undefined>(() => {
 const workspaceStyle = computed(() => project.value ? { '--dock-width': `${dockWidth.value}px` } : undefined)
 
 const fileInput = ref<HTMLInputElement>()
-const last = shallowRef<SavedProject>()
 const openError = ref('')
 const saveStatus = ref<SaveStatus>('saving')
 const saveLabels: Record<SaveStatus, string> = {
@@ -274,7 +293,7 @@ const saveLabels: Record<SaveStatus, string> = {
   conflict: 'Проект открыт в другой вкладке или изменился после загрузки.',
 }
 const store = new ProjectStore()
-const autosave = new Autosave(store, (status) => { saveStatus.value = status })
+const autosave = new Autosave(store, (status) => { saveStatus.value = status }, renderProjectThumbnail)
 let openAttempt = 0
 let resizeMode: { kind: 'dock' | 'layers'; startCoord: number; startSize: number } | undefined
 
@@ -312,9 +331,7 @@ function startLayersResize(event: PointerEvent) {
 
 async function refreshProjects() {
   try {
-    const items = await store.list()
-    savedProjects.value = items
-    last.value = (await store.read()) ?? items[0]
+    savedProjects.value = await store.list()
   } catch {
     if (!project.value) openError.value = 'Не удалось прочитать последний локальный проект.'
   }
@@ -327,6 +344,7 @@ onMounted(async () => {
   window.addEventListener('pointermove', onPanelResizeMove)
   window.addEventListener('pointerup', stopPanelResize)
   window.addEventListener('pointercancel', stopPanelResize)
+  stopPwaUpdate = setupPwaUpdate(() => { updateReady.value = true })
   await refreshProjects()
 })
 
@@ -337,9 +355,15 @@ onUnmounted(() => {
   window.removeEventListener('pointermove', onPanelResizeMove)
   window.removeEventListener('pointerup', stopPanelResize)
   window.removeEventListener('pointercancel', stopPanelResize)
+  stopPwaUpdate?.()
   clearTimeout(toastTimer)
   autosave.close()
 })
+
+async function reloadForUpdate() {
+  await autosave.close()
+  window.location.reload()
+}
 
 function flushWhenHidden() {
   if (document.visibilityState === 'hidden') autosave.flush()
@@ -492,16 +516,50 @@ function ungroupSelectionCommand(groupId?: string) {
   if (scene.ungroupSelection(groupId)) showToast('Группа расформирована')
 }
 
+function selectObjectCommand(id?: string, add = false, direct = false) {
+  stopDrawing()
+  plotSelected.value = false
+  scene.select(id, add, direct)
+}
+
+function selectGroupCommand(groupId: string, add = false) {
+  stopDrawing()
+  plotSelected.value = false
+  scene.selectGroup(groupId, add)
+}
+
+function enterGroupCommand(groupId: string) {
+  stopDrawing()
+  plotSelected.value = false
+  scene.enterGroup(groupId)
+}
+
+function selectFrameCommand(bounds: Bounds, add: boolean) {
+  stopDrawing()
+  plotSelected.value = false
+  scene.selectFrame(bounds, add)
+}
+
+function selectPlotCommand(selectedFlag: boolean) {
+  if (selectedFlag) {
+    stopDrawing()
+    scene.clear()
+    plotSelected.value = true
+  } else {
+    plotSelected.value = false
+  }
+}
+
 function selectPlotFromLayers() {
   if (!siteEditable.value) return
-  stopDrawing()
-  scene.clear()
-  plotSelected.value = true
+  selectPlotCommand(true)
 }
 
 function openContextMenu(payload: { x: number; y: number; target: 'shape' | 'group' | 'canvas'; id?: string }) {
   flyout.value = null
   if (payload.target === 'shape' && payload.id) {
+    notes.stop()
+    editingPlot.value = false
     plotSelected.value = false
     if (!selectedIds.value.includes(payload.id)) {
       scene.select(payload.id, false, false)
@@ -601,8 +659,8 @@ function runContextAction(actionId: string) {
     userGuides.value = []
     showToast('Направляющие очищены')
   } else if (menu.id) {
-    if (actionId === 'select-group') scene.selectGroup(menu.id, false)
-    else if (actionId === 'enter-group') scene.enterGroup(menu.id)
+    if (actionId === 'select-group') selectGroupCommand(menu.id, false)
+    else if (actionId === 'enter-group') enterGroupCommand(menu.id)
     else if (actionId === 'rename-group') layerPanelRef.value?.startRenameGroup(menu.id)
     else if (actionId === 'toggle-group-visible') scene.toggleGroup(menu.id, 'visible')
     else if (actionId === 'toggle-group-locked') scene.toggleGroup(menu.id, 'locked')
@@ -1456,20 +1514,6 @@ function closePrint() {
   }
 }
 
-async function openLast() {
-  const id = last.value?.document.id
-  if (!id) return
-  const attempt = ++openAttempt
-  try {
-    const saved = await store.read(id)
-    if (attempt !== openAttempt) return
-    if (!saved) throw new Error('Проект недоступен.')
-    activate(saved.document, saved.revision, true)
-  } catch {
-    if (attempt === openAttempt) openError.value = 'Не удалось открыть локальный проект.'
-  }
-}
-
 async function openFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -1526,7 +1570,7 @@ function cancelRename() {
 }
 
 async function closeToStart() {
-  autosave.close()
+  await autosave.close()
   history.value = undefined
   stopDrawing()
   scene.clear()
@@ -1634,212 +1678,6 @@ function makeCopy() {
         <button
           class="toolbar-button icon-button"
           type="button"
-          :disabled="history.past.length === 0"
-          aria-label="Отменить"
-          :title="`Отменить (${formatShortcut('Ctrl+Z')})`"
-          @click="changeHistory(undo(history))"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <path
-              d="M6.5 4L3 7.5 6.5 11M3.5 7.5H10a3.5 3.5 0 0 1 0 7H8"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-        <button
-          class="toolbar-button icon-button"
-          type="button"
-          :disabled="history.future.length === 0"
-          aria-label="Повторить"
-          :title="`Повторить (${formatShortcut('Ctrl+Shift+Z')})`"
-          @click="changeHistory(redo(history))"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <path
-              d="M9.5 4L13 7.5 9.5 11M12.5 7.5H6a3.5 3.5 0 0 0 0 7h2"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-        <span
-          class="topbar-divider"
-          aria-hidden="true"
-        />
-        <button
-          class="toolbar-button icon-button"
-          type="button"
-          :disabled="!selected.length"
-          aria-label="Вырезать"
-          :title="`Вырезать (${formatShortcut('Ctrl+X')})`"
-          @click="cutToClipboard"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <circle
-              cx="4.5"
-              cy="12"
-              r="2"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-            />
-            <circle
-              cx="11.5"
-              cy="12"
-              r="2"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-            />
-            <path
-              d="M5.7 10.4L12 3M10.3 10.4L4 3"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-        <button
-          class="toolbar-button icon-button"
-          type="button"
-          :disabled="!selected.length"
-          aria-label="Копировать"
-          :title="`Копировать (${formatShortcut('Ctrl+C')})`"
-          @click="copyToClipboard"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <rect
-              x="5.5"
-              y="5"
-              width="7.5"
-              height="8.5"
-              rx="1"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-            />
-            <path
-              d="M3.5 10.5V3.5a1 1 0 0 1 1-1h5.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-        <button
-          class="toolbar-button icon-button"
-          type="button"
-          :disabled="!clipboard.length"
-          aria-label="Вставить"
-          :title="`Вставить (${formatShortcut('Ctrl+V')})`"
-          @click="pasteFromClipboard"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <rect
-              x="3.5"
-              y="3.5"
-              width="9"
-              height="10.5"
-              rx="1"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-            />
-            <path
-              d="M6 2.5h4v2H6z"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-            />
-          </svg>
-        </button>
-        <button
-          class="toolbar-button icon-button"
-          type="button"
-          :disabled="!selected.length"
-          aria-label="Дублировать"
-          :title="`Дублировать (${formatShortcut('Ctrl+D')})`"
-          @click="scene.copy()"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <rect
-              x="2.5"
-              y="2.5"
-              width="7"
-              height="7"
-              rx="1"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-            />
-            <rect
-              x="6.5"
-              y="6.5"
-              width="7"
-              height="7"
-              rx="1"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-            />
-          </svg>
-        </button>
-        <button
-          class="toolbar-button icon-button danger-action"
-          type="button"
-          :disabled="!selected.length && !activeNote"
-          aria-label="Удалить"
-          title="Удалить (Del / Backspace)"
-          @click="activeNote ? notes.remove() : scene.remove()"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <path
-              d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.3"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
-        <span
-          class="topbar-divider"
-          aria-hidden="true"
-        />
-        <button
-          class="toolbar-button icon-button"
-          type="button"
           aria-label="Новый проект"
           title="Новый проект"
           @click="closeToStart"
@@ -1892,16 +1730,6 @@ function makeCopy() {
         </button>
       </template>
       <button
-        v-if="project"
-        type="button"
-        class="toolbar-button"
-        aria-label="Экспорт изображения"
-        title="Экспорт PNG / SVG"
-        @click="showExport = true"
-      >
-        PNG/SVG
-      </button>
-      <button
         class="toolbar-button icon-button"
         type="button"
         aria-label="Открыть файл"
@@ -1941,26 +1769,49 @@ function makeCopy() {
           />
         </svg>
       </button>
-      <button
-        v-if="project"
-        class="toolbar-button icon-button"
-        type="button"
-        aria-label="Баланс территории"
-        title="Баланс территории: площади, длины и растения"
-        aria-haspopup="dialog"
-        @click="showBalance = true"
-      >
-        <svg
-          viewBox="0 0 16 16"
+      <template v-if="project">
+        <span
+          class="topbar-divider"
           aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.3"
-          stroke-linejoin="round"
+        />
+        <button
+          type="button"
+          class="toolbar-button icon-button"
+          aria-label="Экспорт изображения"
+          title="Экспорт PNG / SVG"
+          @click="showExport = true"
         >
-          <path d="M2.5 2.5h11v11h-11zM2.5 6h11M7 2.5v11M7 9.5h6.5" />
-        </svg>
-      </button>
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <rect
+              x="2.5"
+              y="3"
+              width="11"
+              height="10"
+              rx="1.2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+            <circle
+              cx="5.5"
+              cy="6"
+              r="1"
+              fill="currentColor"
+            />
+            <path
+              d="M4 11.5l2.8-2.8 2 2 1.7-1.7 2 2.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </template>
       <button
         v-if="history"
         class="toolbar-button icon-button primary-action"
@@ -1982,6 +1833,59 @@ function makeCopy() {
           />
         </svg>
       </button>
+      <template v-if="project">
+        <span
+          class="topbar-divider"
+          aria-hidden="true"
+        />
+        <button
+          class="toolbar-button icon-button"
+          type="button"
+          aria-label="Баланс территории"
+          title="Баланс территории: площади, длины и растения"
+          aria-haspopup="dialog"
+          @click="showBalance = true"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linejoin="round"
+          >
+            <path d="M2.5 2.5h11v11h-11zM2.5 6h11M7 2.5v11M7 9.5h6.5" />
+          </svg>
+        </button>
+      </template>
+      <template v-if="updateReady">
+        <span
+          class="topbar-divider"
+          aria-hidden="true"
+        />
+        <button
+          class="toolbar-button with-icon update-button"
+          type="button"
+          aria-label="Перезагрузить для обновления"
+          title="Доступна новая версия приложения — нажмите для перезагрузки"
+          @click="reloadForUpdate"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path
+              d="M13 8a5 5 0 1 1-1.4-3.5M13 2.5v2.8h-2.8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.35"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>Обновить</span>
+        </button>
+      </template>
       <span
         class="topbar-divider"
         aria-hidden="true"
@@ -2061,8 +1965,217 @@ function makeCopy() {
   >
     <div
       v-if="project"
-      class="options-group"
+      class="options-group options-main"
     >
+      <template v-if="history">
+        <button
+          class="toolbar-button icon-button compact-icon"
+          type="button"
+          :disabled="history.past.length === 0"
+          aria-label="Отменить"
+          :title="`Отменить (${formatShortcut('Ctrl+Z')})`"
+          @click="changeHistory(undo(history))"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path
+              d="M6.5 4L3 7.5 6.5 11M3.5 7.5H10a3.5 3.5 0 0 1 0 7H8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button
+          class="toolbar-button icon-button compact-icon"
+          type="button"
+          :disabled="history.future.length === 0"
+          aria-label="Повторить"
+          :title="`Повторить (${formatShortcut('Ctrl+Shift+Z')})`"
+          @click="changeHistory(redo(history))"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path
+              d="M9.5 4L13 7.5 9.5 11M12.5 7.5H6a3.5 3.5 0 0 0 0 7h2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <span
+          class="options-divider"
+          aria-hidden="true"
+        />
+        <button
+          class="toolbar-button icon-button compact-icon"
+          type="button"
+          :disabled="!selected.length"
+          aria-label="Вырезать"
+          :title="`Вырезать (${formatShortcut('Ctrl+X')})`"
+          @click="cutToClipboard"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <circle
+              cx="4.5"
+              cy="12"
+              r="2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+            <circle
+              cx="11.5"
+              cy="12"
+              r="2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+            <path
+              d="M5.7 10.4L12 3M10.3 10.4L4 3"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+        <button
+          class="toolbar-button icon-button compact-icon"
+          type="button"
+          :disabled="!selected.length"
+          aria-label="Копировать"
+          :title="`Копировать (${formatShortcut('Ctrl+C')})`"
+          @click="copyToClipboard"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <rect
+              x="5.5"
+              y="5"
+              width="7.5"
+              height="8.5"
+              rx="1"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+            <path
+              d="M3.5 10.5V3.5a1 1 0 0 1 1-1h5.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+        <button
+          class="toolbar-button icon-button compact-icon"
+          type="button"
+          :disabled="!clipboard.length"
+          aria-label="Вставить"
+          :title="`Вставить (${formatShortcut('Ctrl+V')})`"
+          @click="pasteFromClipboard"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <rect
+              x="3.5"
+              y="3.5"
+              width="9"
+              height="10.5"
+              rx="1"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+            <path
+              d="M6 2.5h4v2H6z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+          </svg>
+        </button>
+        <button
+          class="toolbar-button icon-button compact-icon"
+          type="button"
+          :disabled="!selected.length"
+          aria-label="Дублировать"
+          :title="`Дублировать (${formatShortcut('Ctrl+D')})`"
+          @click="scene.copy()"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <rect
+              x="2.5"
+              y="2.5"
+              width="7"
+              height="7"
+              rx="1"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+            <rect
+              x="6.5"
+              y="6.5"
+              width="7"
+              height="7"
+              rx="1"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+            />
+          </svg>
+        </button>
+        <button
+          class="toolbar-button icon-button compact-icon danger-action"
+          type="button"
+          :disabled="!selected.length && !activeNote"
+          aria-label="Удалить"
+          title="Удалить (Del / Backspace)"
+          @click="activeNote ? notes.remove() : scene.remove()"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path
+              d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <span
+          v-if="activeModeBanner || tool || editingPlot || topologyMode || measureMode || (lastSample && !pendingSample) || selected.length || plotSelected"
+          class="options-divider"
+          aria-hidden="true"
+        />
+      </template>
       <div
         v-if="activeModeBanner"
         class="mode-banner"
@@ -2187,10 +2300,6 @@ function makeCopy() {
         </button>
       </template>
       <template v-else>
-        <label class="view-option"><input
-          v-model="showTransformControls"
-          type="checkbox"
-        > Рамка трансформации</label>
         <button
           v-if="lastSample && !pendingSample"
           type="button"
@@ -2200,49 +2309,263 @@ function makeCopy() {
           Разместить ещё
         </button>
         <template v-if="selected.length">
-          <div class="options-divider" />
-          <span class="options-hint">Выбрано: {{ selected.length }}</span>
-          <button
-            v-if="canUnionShapes(selected)"
-            type="button"
-            class="toolbar-button compact"
-            title="Объединить перекрывающиеся фигуры и дорожки в один контур"
-            @click="unionSelection"
-          >
-            Объединить выбранные
-          </button>
+          <span class="options-badge">Выбрано: {{ selected.length }}</span>
           <button
             type="button"
-            class="toolbar-button compact"
+            class="toolbar-button icon-button compact-icon"
+            aria-label="−90°"
             title="Повернуть на 90° против часовой"
             @click="scene.move(selectedIds, { x: 0, y: 0 }, -90)"
           >
-            −90°
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M4.5 5A5 5 0 1 1 3.5 9.5M4.5 2.5v3h3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.35"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </button>
           <button
             type="button"
-            class="toolbar-button compact"
+            class="toolbar-button icon-button compact-icon"
+            aria-label="+90°"
             title="Повернуть на 90° по часовой"
             @click="scene.move(selectedIds, { x: 0, y: 0 }, 90)"
           >
-            +90°
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M11.5 5A5 5 0 1 0 12.5 9.5M11.5 2.5v3h-3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.35"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="toolbar-button icon-button compact-icon"
+            aria-label="Отразить ↔"
+            title="Отразить по горизонтали"
+            @click="scene.flip('horizontal')"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M8 2.5v11M5.5 5.5L2.5 8l3 2.5zM10.5 5.5L13.5 8l-3 2.5z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="toolbar-button icon-button compact-icon"
+            aria-label="Отразить ↕"
+            title="Отразить по вертикали"
+            @click="scene.flip('vertical')"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.5 8h11M5.5 5.5L8 2.5l2.5 3zM5.5 10.5L8 13.5l2.5-3z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linejoin="round"
+              />
+            </svg>
           </button>
           <template v-if="selected.length === 1">
+            <span
+              class="options-divider"
+              aria-hidden="true"
+            />
             <button
               type="button"
-              class="toolbar-button compact"
+              class="toolbar-button icon-button compact-icon"
+              aria-label="На задний план"
+              title="На задний план"
+              @click="scene.reorder('back')"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 13h10M8 3v7.5M4.5 7L8 10.5 11.5 7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="toolbar-button icon-button compact-icon"
+              aria-label="Ниже"
+              title="Ниже ([)"
               @click="scene.reorder(-1)"
             >
-              Ниже
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path
+                  d="M8 3v9.5M4.5 9L8 12.5 11.5 9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
             </button>
             <button
               type="button"
-              class="toolbar-button compact"
+              class="toolbar-button icon-button compact-icon"
+              aria-label="Выше"
+              title="Выше (])"
               @click="scene.reorder(1)"
             >
-              Выше
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path
+                  d="M8 13V3.5M4.5 7L8 3.5 11.5 7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="toolbar-button icon-button compact-icon"
+              aria-label="На передний план"
+              title="На передний план"
+              @click="scene.reorder('front')"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 3h10M8 13V5.5M4.5 9L8 5.5 11.5 9"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
             </button>
           </template>
+          <span
+            class="options-divider"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            class="toolbar-button icon-button compact-icon"
+            aria-label="Пипетка стиля (I)"
+            :aria-pressed="eyedropperActive"
+            title="Пипетка стиля (I) — взять стиль с другой фигуры"
+            @click="eyedropperActive = !eyedropperActive"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M10.8 2.7l2.5 2.5-1.5 1.5-2.5-2.5zM9.8 5.2L4.2 10.8 3 13l2.2-1.2 5.6-5.6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="toolbar-button icon-button compact-icon"
+            aria-label="Выбрать похожие"
+            title="Выбрать похожие объекты"
+            @click="selectSimilarCommand"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <circle
+                cx="5"
+                cy="5"
+                r="2"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+              />
+              <circle
+                cx="11"
+                cy="11"
+                r="2"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+              />
+              <path
+                d="M9.5 4.5h3v3M3.5 9.5v3h3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button
+            v-if="canUnionShapes(selected)"
+            type="button"
+            class="toolbar-button compact with-icon"
+            title="Объединить перекрывающиеся фигуры и дорожки в один контур"
+            @click="unionSelection"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.5 3.5h7v3h4v7h-7v-3h-4z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.3"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>Объединить выбранные</span>
+          </button>
         </template>
         <template v-else>
           <span
@@ -2264,6 +2587,13 @@ function makeCopy() {
       >
         Очистить направляющие ({{ userGuides.length }})
       </button>
+      <label
+        v-if="project"
+        class="view-option"
+      ><input
+        v-model="showTransformControls"
+        type="checkbox"
+      > Рамка трансформации</label>
       <label
         v-if="project"
         class="view-option"
@@ -2386,7 +2716,7 @@ function makeCopy() {
       @update:pan-mode="panMode = $event"
       @pick-style="applyPickedStyle"
       @rotate-north="rotateNorth"
-      @enter-group="scene.enterGroup"
+      @enter-group="enterGroupCommand"
       @context-menu="openContextMenu"
       @placement="addSample"
       @annotation-point="notes.point"
@@ -2403,9 +2733,9 @@ function makeCopy() {
       @apply-topology="topology.commit"
       @cancel-topology="setTopologyMode()"
       @set-appearance="appearance = $event"
-      @select="scene.select"
-      @select-frame="scene.selectFrame"
-      @select-plot="plotSelected = $event"
+      @select="selectObjectCommand"
+      @select-frame="selectFrameCommand"
+      @select-plot="selectPlotCommand"
       @edit-plot-contour="editPlot"
       @edit-shape-contour="editShapeContour"
       @translate="scene.move"
@@ -2530,26 +2860,53 @@ function makeCopy() {
           >
             {{ drawingError || draftIssue?.message }}
           </p>
-          <div
-            v-if="last"
-            class="storage-info"
-          >
-            <button
-              class="toolbar-button"
-              type="button"
-              @click="openLast"
+          <template v-if="!tool && savedProjects.length">
+            <hr class="start-divider">
+            <section
+              class="recent-projects"
+              aria-label="Недавние проекты"
             >
-              Продолжить: {{ last.document.title }}
-            </button>
-            <button
-              v-if="savedProjects.length > 1"
-              class="toolbar-button"
-              type="button"
-              @click="showProjects = true"
-            >
-              Все локальные проекты ({{ savedProjects.length }})
-            </button>
-          </div>
+              <h2 class="dock-section-title">
+                Недавние проекты
+              </h2>
+              <ul class="recent-projects-list">
+                <li
+                  v-for="item in recentProjects"
+                  :key="item.document.id"
+                >
+                  <button
+                    class="recent-project-card"
+                    type="button"
+                    :aria-label="`Продолжить: ${item.document.title || 'Без названия'}`"
+                    @click="openSavedProject(item.document.id)"
+                  >
+                    <img
+                      class="project-thumb"
+                      :src="projectThumbnail(item)"
+                      alt=""
+                      width="64"
+                      height="46"
+                    >
+                    <span class="recent-project-body">
+                      <span class="recent-project-title">{{ item.document.title || 'Без названия' }}</span>
+                      <span class="recent-project-meta">
+                        <span>{{ formatMeasurement(shapeMetrics(item.document.plot).areaM2) }} м² · {{ item.document.shapes.length }} об.</span>
+                        <span v-if="item.updatedAt">{{ recentDateFormat.format(item.updatedAt) }}</span>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              </ul>
+              <button
+                v-if="savedProjects.length > 1"
+                class="toolbar-button recent-all-button"
+                type="button"
+                @click="showProjects = true"
+              >
+                Все локальные проекты ({{ savedProjects.length }})
+              </button>
+            </section>
+          </template>
           <p
             v-if="openError"
             class="field-error open-error"
@@ -2722,14 +3079,12 @@ function makeCopy() {
             v-else-if="selected.length"
             :objects="selected"
             :layers="project.layers"
-            :eyedropper="eyedropperActive"
             :notes-writable="notesWritable"
             @update="scene.edit"
             @transform="(delta, angle) => scene.move(selectedIds, delta, angle)"
             @replace="replaceObject"
             @sample="storeSample"
             @contour="setTopologyMode('inspect')"
-            @eyedropper="eyedropperActive = !eyedropperActive"
             @rectify="rectifySelection"
             @union="unionSelection"
             @split-by-shape="splitByShapeSelection"
@@ -2738,8 +3093,6 @@ function makeCopy() {
             @offset="offsetSelection"
             @align="scene.align"
             @distribute="scene.distribute"
-            @flip="scene.flip"
-            @select-similar="selectSimilarCommand"
           />
           <div v-else>
             <div class="inspector-heading">
@@ -2865,9 +3218,9 @@ function makeCopy() {
             @toggle-group="scene.toggleGroup"
             @toggle-object="scene.toggleObject"
             @toggle-annotation="notes.toggleAnnotation"
-            @select="scene.select"
-            @select-group="scene.selectGroup"
-            @enter-group="scene.enterGroup"
+            @select="selectObjectCommand"
+            @select-group="selectGroupCommand"
+            @enter-group="enterGroupCommand"
             @select-plot="selectPlotFromLayers"
             @edit-plot="editPlot"
             @select-note="openNote"

@@ -5,6 +5,7 @@ export interface SavedProject {
   document: ProjectDocument
   revision: number
   updatedAt?: number
+  thumbnail?: string
 }
 
 const databaseName = 'landscape-2d'
@@ -69,6 +70,7 @@ export class ProjectStore {
           document: validated.value,
           revision: saved.revision,
           ...(typeof saved.updatedAt === 'number' && Number.isFinite(saved.updatedAt) ? { updatedAt: saved.updatedAt } : {}),
+          ...(typeof saved.thumbnail === 'string' ? { thumbnail: saved.thumbnail } : {}),
         })
       }
     })
@@ -98,6 +100,7 @@ export class ProjectStore {
                 document: validated.value,
                 revision: entry.revision,
                 ...(typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt) ? { updatedAt: entry.updatedAt } : {}),
+                ...(typeof entry.thumbnail === 'string' ? { thumbnail: entry.thumbnail } : {}),
               })
             }
           }
@@ -154,7 +157,7 @@ export class ProjectStore {
     })
   }
 
-  async write(document: ProjectDocument, expected: number | null): Promise<number | null> {
+  async write(document: ProjectDocument, expected: number | null, thumbnail?: string): Promise<number | null> {
     const database = await this.open()
     return new Promise((resolve, reject) => {
       const transaction = database.transaction(storeName, 'readwrite')
@@ -167,8 +170,12 @@ export class ProjectStore {
         const current = request.result as SavedProject | undefined
         if ((current?.revision ?? null) !== expected) return
         revision = (expected ?? 0) + 1
+        const nextThumbnail = thumbnail ?? current?.thumbnail
         try {
-          store.put({ document, revision, updatedAt: Date.now() }, projectKey(document.id))
+          store.put(
+            { document, revision, updatedAt: Date.now(), ...(nextThumbnail ? { thumbnail: nextThumbnail } : {}) },
+            projectKey(document.id),
+          )
           store.put(document.id, lastKey)
         } catch (error) {
           failure = error
