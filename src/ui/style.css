@@ -104,6 +104,7 @@ button:disabled { cursor: default; opacity: .45; }
 
 .brand {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -1499,3 +1500,9 @@ h1 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 650; }
 .balance-dialog .balance-table { font-size: 12px; margin-top: 8px; }
 .balance-dialog .balance-table th, .balance-dialog .balance-table td { padding: 9px 8px; }
 .balance-dialog .balance-table th:first-child { min-width: 150px; }
+
+.view-presets { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.view-presets > summary { cursor: pointer; font-weight: 600; }
+.view-presets > .drawing-actions { margin-top: 8px; }
+.compact-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.compact-actions .toolbar-button { min-width: 0; overflow-wrap: anywhere; }

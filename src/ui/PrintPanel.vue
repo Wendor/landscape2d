@@ -26,6 +26,9 @@ const grid = ref(props.settings.grid)
 const north = ref(props.settings.north)
 const northAngle = ref(String(props.settings.northAngle))
 const monochrome = ref(props.settings.monochrome)
+const balance = ref(props.settings.balance ?? false)
+const stampEnabled = ref(!!props.settings.stamp)
+const stamp = ref(props.settings.stamp ? { ...props.settings.stamp } : { project: props.project.title, customer: '', date: new Intl.DateTimeFormat('ru-RU').format(new Date()), sheet: '1' })
 
 const fontBytes = shallowRef<Uint8Array>()
 const measure = shallowRef<MeasureText>()
@@ -50,7 +53,8 @@ const settingsCheck = computed(() => {
     format: format.value, orientation: orientation.value, preferredOrientation: preferredOrientation.value,
     marginMm: Number(margin), denominator: mode.value === 'manual' ? denominator : null,
     legend: legend.value, grid: grid.value, north: north.value, northAngle: Number.isFinite(heading) ? heading : 0,
-    monochrome: monochrome.value,
+    monochrome: monochrome.value, balance: balance.value,
+    ...(stampEnabled.value ? { stamp: { ...stamp.value } } : {}),
   }
   return { settings }
 })
@@ -145,6 +149,35 @@ onUnmounted(() => {
         class="print-settings"
         aria-label="Параметры листа"
       >
+        <label class="view-option"><input
+          v-model="balance"
+          type="checkbox"
+        >Таблица баланса территории</label>
+        <label class="view-option"><input
+          v-model="stampEnabled"
+          type="checkbox"
+        >Угловой штамп</label>
+        <fieldset
+          v-if="stampEnabled"
+          class="drawing-actions"
+        >
+          <label class="field">Проект в штампе<input
+            v-model="stamp.project"
+            maxlength="200"
+          ></label>
+          <label class="field">Заказчик<input
+            v-model="stamp.customer"
+            maxlength="200"
+          ></label>
+          <label class="field">Дата<input
+            v-model="stamp.date"
+            maxlength="200"
+          ></label>
+          <label class="field">Лист<input
+            v-model="stamp.sheet"
+            maxlength="200"
+          ></label>
+        </fieldset>
         <label class="field">
           Формат бумаги
           <select v-model="format">

@@ -185,3 +185,27 @@ it('prints raster backdrops and uses even-odd paths for holes', async () => {
   expect(operators.some(op => op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject)).toBe(true)
   await pdf.destroy()
 })
+
+it('writes the configured stamp and territory balance into the PDF within the sheet', async () => {
+  const project = createProject(20000, 30000)
+  const settings = { ...defaultPrintSettings, balance: true, stamp: { project: 'Сад у реки', customer: 'Иванов', date: '08.12.2026', sheet: '2' } }
+  const sheet = buildSheet(project, settings, font.measure)
+  expect(sheet.fits).toBe(true)
+  const bytes = await writePdf(sheet, fontBytes)
+  const pdf = await getDocument({ data: bytes.slice(), useSystemFonts: true }).promise
+  try {
+    const page = await pdf.getPage(1)
+    const content = await page.getTextContent()
+    const text = content.items.flatMap(item => 'str' in item ? [item.str] : []).join(' ')
+    expect(text).toContain('Заказчик: Иванов')
+    expect(text).toContain('Сад у реки')
+    expect(text).toContain('Баланс территории')
+    expect(text).toContain('600 м²')
+    expect(text).toContain(`Масштаб 1:${sheet.denominator}`)
+    for (const mark of sheet.sheetMarks) {
+      if (mark.kind !== 'text') continue
+      expect(mark.position.y).toBeLessThan(sheet.height - sheet.marginMm)
+      expect(mark.position.x + font.measure(mark.text, mark.size)).toBeLessThanOrEqual(sheet.width - sheet.marginMm + .01)
+    }
+  } finally { await pdf.destroy() }
+})

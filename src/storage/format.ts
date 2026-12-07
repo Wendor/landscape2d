@@ -1,3 +1,4 @@
+import type { ViewPreset } from '../domain/views'
 import type { RasterBackdrop } from '../domain/backdrop'
 import { validatePlotSize } from '../domain/project'
 import type { PlotStyle, ProjectDocument } from '../domain/project'
@@ -36,7 +37,10 @@ function readPrintSettings(value: unknown): PrintSettings | undefined {
   const { legend = defaultPrintSettings.legend, grid = false, north = false, northAngle = 0, monochrome = false } = value
   if (typeof legend !== 'boolean' || typeof grid !== 'boolean' || typeof north !== 'boolean'
     || !isFiniteNumber(northAngle) || typeof monochrome !== 'boolean') return
-  return { format, orientation, preferredOrientation, marginMm, denominator, legend, grid, north, northAngle, monochrome }
+  const { balance, stamp } = value
+  if (balance !== undefined && typeof balance !== 'boolean') return
+  if (stamp !== undefined && (!isRecord(stamp) || !['project', 'customer', 'date', 'sheet'].every(k => typeof stamp[k] === 'string' && (stamp[k] as string).length <= 200))) return
+  return { ...(balance !== undefined ? { balance } : {}), ...(stamp ? { stamp: stamp as PrintSettings['stamp'] } : {}), format, orientation, preferredOrientation, marginMm, denominator, legend, grid, north, northAngle, monochrome }
 }
 
 function readPoint(value: unknown): Point | undefined {
@@ -341,7 +345,21 @@ export function validateProject(value: unknown): Result<ProjectDocument> {
   if (value.plotStyle !== undefined && !plotStyle) return { ok: false, error: 'Оформление участка недопустимо.' }
   const backdrop = value.backdrop === undefined ? undefined : readBackdrop(value.backdrop)
   if (value.backdrop !== undefined && !backdrop) return { ok: false, error: 'Параметры растровой подложки недопустимы.' }
-  return { ok: true, value: refreshAnchors({ ...(backdrop ? { backdrop } : {}), schemaVersion: 4, id, title, units, printSettings, plot,
+  let viewPresets: ViewPreset[] | undefined
+  if (value.viewPresets !== undefined) {
+    if (!Array.isArray(value.viewPresets)) return { ok: false, error: 'Пресеты видов недопустимы.' }
+    const presetIds = new Set<string>()
+    for (const entry of value.viewPresets) {
+      if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id || presetIds.has(entry.id)
+        || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 200
+        || !['layers', 'groups', 'objects', 'annotations'].every(k => isRecord(entry[k]) && Object.values(entry[k]).every(v => typeof v === 'boolean'))
+        || !Object.keys(entry.layers as object).every(isLayer)
+        || (entry.backdrop !== undefined && typeof entry.backdrop !== 'boolean')) return { ok: false, error: 'Пресеты видов недопустимы.' }
+      presetIds.add(entry.id)
+    }
+    viewPresets = value.viewPresets as ViewPreset[]
+  }
+  return { ok: true, value: refreshAnchors({ ...(viewPresets ? { viewPresets } : {}), ...(backdrop ? { backdrop } : {}), schemaVersion: 4, id, title, units, printSettings, plot,
     ...(plotStyle ? { plotStyle } : {}), shapes, layers, groups, samples, annotations }) }
 }
 

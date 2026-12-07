@@ -1,6 +1,8 @@
+import { territoryBalance } from '../domain/balance'
+import { catalog } from '../catalog/catalog'
 import type { Orientation, PrintSettings } from '../domain/printSettings'
 import type { ProjectDocument } from '../domain/project'
-import { formatMetres } from '../domain/units'
+import { formatMeasurement, formatMetres } from '../domain/units'
 import { boundsOf, rotatePoint } from '../geometry/primitives'
 import { plantingLegend } from '../render/legend'
 import { markBounds, offsetMark, paperLine, paperPath, paperText, planMarks, plantMarks } from './scene'
@@ -71,7 +73,7 @@ function compose(
   const insideWidth = width - 2 * margin
   const title = wrapText(project.title || 'План участка', insideWidth - (settings.north ? 25 : 0), measure, TITLE_SIZE_MM)
   const planTop = margin + Math.max(title.length * TITLE_LEADING_MM + 9, settings.north ? 20 : 0)
-  const footerTop = height - margin - FOOTER_HEIGHT_MM
+  const footerTop = height - margin - FOOTER_HEIGHT_MM - (settings.stamp ? 28 : 0)
   const groups = settings.legend ? plantingLegend(project) : []
   const legendSize = 3.2
   const legend = groups.map((group) => ({
@@ -79,7 +81,10 @@ function compose(
       insideWidth - 7, measure, legendSize),
   }))
   const legendHeight = legend.length ? legend.reduce((total, entry) => total + Math.max(5, entry.lines.length * 4.2), 8) : 0
-  const legendTop = footerTop - legendHeight
+  const balance = settings.balance ? territoryBalance(project) : undefined
+  const balanceHeight = balance ? 19 + balance.rows.length * 6 : 0
+  const balanceTop = footerTop - balanceHeight
+  const legendTop = balanceTop - legendHeight
   const planArea = { left: margin, top: planTop, width: insideWidth, height: legendTop - 4 - planTop }
 
   const original = planMarks(project, denominator, measure, settings.monochrome)
@@ -139,6 +144,48 @@ function compose(
         })
         y += Math.max(5, entry.lines.length * 4.2)
       }
+    }
+
+    if (balance) {
+      const top = balanceTop + 9
+      sheetMarks.push(paperText('Баланс территории', { x: margin, y: balanceTop + 1 }, 3.5))
+      sheetMarks.push(paperText(`Участок: ${formatMeasurement(balance.plotAreaM2)} м² · Растений: ${balance.plantCount} шт.`, { x: margin, y: balanceTop + 6 }, 3))
+      const columns = [0, .4, .57, .7, .85, 1].map(f => margin + insideWidth * f)
+      const rows = [['Категория', 'Площадь, м²', 'Доля, %', 'Длина, м', 'Кол-во'], ...balance.rows.map(row => [
+        catalog.find(s => s.family === row.family)?.name ?? 'Фигуры',
+        formatMeasurement(row.areaM2), formatMeasurement(row.percent), formatMeasurement(row.lengthM), String(row.count),
+      ])]
+      rows.forEach((cells, row) => {
+        const y = top + row * 6
+        line(margin, y, width - margin, y, .15)
+        cells.forEach((text, col) => {
+          const available = columns[col + 1] - columns[col] - 3
+          let clipped = text
+          while (clipped.length && measure(clipped, 2.8) > available) clipped = clipped.slice(0, -1)
+          sheetMarks.push(paperText(clipped, { x: columns[col] + 1.5, y: y + 4 }, 2.8))
+        })
+      })
+      const bottom = top + rows.length * 6
+      line(margin, bottom, width - margin, bottom, .15)
+      columns.forEach(x => line(x, top, x, bottom, .15))
+    }
+
+    if (settings.stamp) {
+      const x = width - margin - Math.min(140, insideWidth)
+      const right = width - margin
+      const top = height - margin - 24
+      const rows = [settings.stamp.project || project.title, `Заказчик: ${settings.stamp.customer}`, `Дата: ${settings.stamp.date} · Масштаб 1:${denominator} · Лист: ${settings.stamp.sheet}`]
+      line(x, top, right, top, .25)
+      line(x, top, x, height - margin, .25)
+      line(right, top, right, height - margin, .25)
+      rows.forEach((text, index) => {
+        const y = top + index * 8 + 5
+        const available = right - x - 4
+        let clipped = text
+        while (clipped.length && measure(clipped, 3) > available) clipped = clipped.slice(0, -1)
+        sheetMarks.push(paperText(clipped, { x: x + 2, y }, 3))
+        line(x, top + (index + 1) * 8, right, top + (index + 1) * 8, .2)
+      })
     }
 
     if (settings.north) {

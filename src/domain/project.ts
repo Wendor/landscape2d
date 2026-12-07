@@ -1,3 +1,4 @@
+import type { ViewPreset } from './views'
 import type { RasterBackdrop } from './backdrop'
 import type { Annotation } from './annotations'
 import { defaultPrintSettings } from './printSettings'
@@ -53,6 +54,7 @@ export interface ProjectDocument {
   annotations: Annotation[]
   layers: Layer[]
   groups: ObjectGroup[]
+  viewPresets?: ViewPreset[]
   printSettings: PrintSettings
 }
 

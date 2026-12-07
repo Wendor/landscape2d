@@ -35,6 +35,8 @@ import { parseDirectInput } from '../editor/directInput'
 import type { UserGuide } from '../editor/snapping'
 import PlotSizeForm from './PlotSizeForm.vue'
 import PlotCanvas from './PlotCanvas.vue'
+import ViewPresets from './ViewPresets.vue'
+import ExportDialog from './ExportDialog.vue'
 import CoordinateForm from './CoordinateForm.vue'
 import ObjectInspector from './ObjectInspector.vue'
 import BackdropPanel from './BackdropPanel.vue'
@@ -106,6 +108,7 @@ const initialSize = { widthMm: 20_000, lengthMm: 30_000 }
 const draftSize = ref(initialSize)
 const history = shallowRef<ProjectHistory>()
 const project = computed(() => history.value?.present)
+const showExport = ref(false)
 const printing = ref(false)
 const printDraft = shallowRef<PrintSettings>()
 const PrintPanel = defineAsyncComponent(() => import('./PrintPanel.vue'))
@@ -990,7 +993,7 @@ function pasteFromClipboard() {
 }
 
 function onKeyDown(event: KeyboardEvent) {
-  if (printing.value || showProjects.value || showBalance.value) return
+  if (printing.value || showExport.value || showProjects.value || showBalance.value) return
   if (showShortcuts.value) {
     if (event.key === 'Escape' || event.key === '?') {
       event.preventDefault()
@@ -1447,7 +1450,8 @@ function closePrint() {
     || settings.preferredOrientation !== previous.preferredOrientation
     || settings.marginMm !== previous.marginMm || settings.denominator !== previous.denominator
     || settings.legend !== previous.legend || settings.grid !== previous.grid || settings.north !== previous.north
-    || settings.northAngle !== previous.northAngle || settings.monochrome !== previous.monochrome) {
+    || settings.northAngle !== previous.northAngle || settings.monochrome !== previous.monochrome
+    || settings.balance !== previous.balance || JSON.stringify(settings.stamp) !== JSON.stringify(previous.stamp)) {
     changeHistory(commit(current, { ...current.present, printSettings: settings }))
   }
 }
@@ -1887,6 +1891,16 @@ function makeCopy() {
           </svg>
         </button>
       </template>
+      <button
+        v-if="project"
+        type="button"
+        class="toolbar-button"
+        aria-label="Экспорт изображения"
+        title="Экспорт PNG / SVG"
+        @click="showExport = true"
+      >
+        PNG/SVG
+      </button>
       <button
         class="toolbar-button icon-button"
         type="button"
@@ -2462,6 +2476,7 @@ function makeCopy() {
             <p>{{ drawingHelp }}</p>
             <CoordinateForm
               :from="draft.at(-1)"
+              :points="draft"
               @submit="placePoint"
             />
             <label
@@ -2618,6 +2633,7 @@ function makeCopy() {
             <p>{{ drawingHelp }}</p>
             <CoordinateForm
               :from="draft.at(-1)"
+              :points="draft"
               @submit="placePoint"
             />
             <label
@@ -2829,6 +2845,10 @@ function makeCopy() {
           class="dock-lower"
           :style="{ height: `${layersHeight}px` }"
         >
+          <ViewPresets
+            :project="project"
+            @change="applyDocument"
+          />
           <LayerPanel
             ref="layerPanelRef"
             :layers="project.layers"
@@ -2903,6 +2923,12 @@ function makeCopy() {
     @close="showShortcuts = false"
   />
 
+  <ExportDialog
+    v-if="showExport && project"
+    :project="project"
+    :viewport="canvasRef?.viewBounds()"
+    @close="showExport = false"
+  />
   <PrintPanel
     v-if="printing && project && printDraft"
     :project="project"

@@ -1625,6 +1625,7 @@ function fitView() {
 }
 
 defineExpose({
+  viewBounds: () => boundsOf([screenToWorld(camera.value, { x: 0, y: 0 }), screenToWorld(camera.value, { x: viewport.value.width, y: viewport.value.height })]),
   fitView,
   zoomIn: () => changeZoom(1.25),
   zoomOut: () => changeZoom(0.8),

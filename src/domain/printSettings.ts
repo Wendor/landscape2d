@@ -11,6 +11,8 @@ export interface PrintSettings {
   grid: boolean
   north: boolean
   northAngle: number
+  balance?: boolean
+  stamp?: { project: string; customer: string; date: string; sheet: string }
   monochrome: boolean
 }
 

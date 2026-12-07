@@ -1,0 +1,83 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import { createObject } from '../../src/domain/scene'
+import { createProject } from '../../src/domain/project'
+import { serializeProject } from '../../src/storage/format'
+
+test('exports SVG and PNG, restores a saved view and prints stamp and balance', async ({ page }, testInfo) => {
+  await page.goto('/')
+  const project = createProject(20000, 30000)
+  const lawn = { ...createObject({ id: 'lawn', kind: 'polygon', vertices: [{ id: 'a', x: 1000, y: 1000 }, { id: 'b', x: 11000, y: 1000 }, { id: 'c', x: 11000, y: 11000 }, { id: 'd', x: 1000, y: 11000 }], holes: [[{ x: 2000, y: 2000 }, { x: 3000, y: 2000 }, { x: 3000, y: 3000 }, { x: 2000, y: 3000 }]] }, 'surfaces'), name: 'Газон', family: 'lawn' as const, showLabel: true }
+  project.shapes = [lawn, { ...lawn, id: 'hidden', vertices: lawn.vertices.map(v => ({ ...v, id: `hidden-${v.id}` })), name: 'Скрытый газон', visible: false }]
+  await page.locator('input[type=file]').setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(serializeProject(project)) })
+  await page.getByText('Виды чертежа', { exact: true }).click()
+  await page.getByRole('textbox', { name: 'Название вида' }).fill('Все категории')
+  await page.getByRole('button', { name: 'Сохранить вид', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Вид: Все категории', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Покрытия', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Фильтр категории «Растения»' })).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Вид: Все категории', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Фильтр категории «Растения»' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Экспорт изображения', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Экспорт изображения' })
+  await dialog.getByLabel('Ширина изображения, пикс.').fill('1200')
+  const svgDownload = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Скачать SVG' }).click()
+  const svg = await svgDownload
+  expect(svg.suggestedFilename()).toMatch(/\.svg$/)
+  const svgText = await readFile((await svg.path())!, 'utf8')
+  expect(svgText).toContain('width="1200"')
+  expect(svgText).toContain('http://www.w3.org/2000/svg')
+  expect(svgText).not.toContain('world-stage')
+  expect(svgText).toContain('Газон')
+  expect(svgText).toContain('fill-rule="evenodd"')
+  expect(svgText).not.toContain('Скрытый газон')
+  const pngDownload = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Скачать PNG' }).click()
+  const png = await pngDownload
+  expect(png.suggestedFilename()).toMatch(/\.png$/)
+  const bytes = await readFile((await png.path())!)
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+  expect(bytes.readUInt32BE(16)).toBe(1200)
+  await png.saveAs(testInfo.outputPath('plan.png'))
+  await dialog.getByRole('combobox', { name: /^Область/ }).selectOption('viewport')
+  const currentDownload = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Скачать SVG' }).click()
+  const currentSvg = await readFile((await (await currentDownload).path())!, 'utf8')
+  expect(currentSvg).not.toBe(svgText)
+  await dialog.getByRole('button', { name: 'Закрыть' }).click()
+  await page.keyboard.press('Control+p')
+  const print = page.getByRole('dialog', { name: 'Печать плана' })
+  await print.getByLabel('Угловой штамп', { exact: true }).check()
+  await print.getByLabel('Заказчик', { exact: true }).fill('Иванов')
+  await print.getByLabel('Таблица баланса территории').check()
+  await expect(print.locator('svg').getByText('Заказчик: Иванов', { exact: true })).toBeVisible()
+  await expect(print.locator('svg').getByText('Баланс территории', { exact: true })).toBeVisible()
+  await print.screenshot({ path: testInfo.outputPath('print.png') })
+  const pdfDownload = page.waitForEvent('download')
+  await print.getByRole('link', { name: 'Скачать PDF', exact: true }).click()
+  await (await pdfDownload).saveAs(testInfo.outputPath('plan.pdf'))
+  await print.getByRole('button', { name: 'Закрыть' }).click()
+  await page.keyboard.press('Control+p')
+  await expect(print.getByLabel('Заказчик', { exact: true })).toHaveValue('Иванов')
+  await expect(print.getByLabel('Таблица баланса территории')).toBeChecked()
+})
+
+test('constructs a vertex from two distances to selected draft vertices', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Начертить по точкам' }).click()
+  const form = page.locator('.coordinate-form').first()
+  for (const [x, y] of [['0', '0'], ['6', '0']]) {
+    await form.getByLabel('Координата X').fill(x!)
+    await form.getByLabel('Координата Y').fill(y!)
+    await form.getByRole('button', { name: 'Добавить точку' }).click()
+  }
+  await form.getByLabel('Способ ввода').selectOption('triangulation')
+  await form.getByLabel('Расстояние от первой точки').fill('5')
+  await form.getByLabel('Расстояние от второй точки').fill('5')
+  await form.getByRole('button', { name: 'Добавить точку' }).click()
+  await expect(page.getByRole('button', { name: 'Замкнуть контур', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Замкнуть контур', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Граница участка', exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Строка состояния' })).toContainText('S: 12 м²')
+})
