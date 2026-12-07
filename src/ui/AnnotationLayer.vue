@@ -123,7 +123,9 @@ const marks = computed(() => props.annotations.map((note) => {
         :cy="mark.leaderHandle.y"
         r="4"
         @pointerdown.stop="emit('dragStart', mark.id, 'leader', $event)"
-      />
+      >
+        <title>Перетащите точку выноски (Shift — выровнять угол 45°)</title>
+      </circle>
     </g>
     <circle
       v-for="(point, index) in picked"

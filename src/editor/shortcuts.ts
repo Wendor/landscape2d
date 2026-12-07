@@ -63,7 +63,7 @@ export const shortcutGroups: readonly ShortcutGroup[] = [
       { keys: 'Shift+2', description: 'Приблизить к выделенному' },
       { keys: '+ / −', description: 'Увеличить или уменьшить масштаб' },
       { keys: 'Alt (удержать)', description: 'Отключить привязку / рисовать от центра' },
-      { keys: 'Shift (удержать)', description: 'Углы 0°/45°/90°, квадрат/круг, ось переноса' },
+      { keys: 'Shift (удержать)', description: 'Переключить привязку при перемещении; углы 0°/45°/90°, квадрат/круг' },
     ],
   },
   {

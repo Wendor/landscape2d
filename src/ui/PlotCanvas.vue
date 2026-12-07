@@ -1153,7 +1153,11 @@ onUnmounted(() => {
   if (panDragFrame) cancelAnimationFrame(panDragFrame)
 })
 
-function updateGuideFromClient(clientX: number, clientY: number, altKey: boolean) {
+function moveSnapEnabled(event: { altKey: boolean; shiftKey: boolean }): boolean {
+  return !props.free && !event.altKey && (props.snapping !== event.shiftKey)
+}
+
+function updateGuideFromClient(clientX: number, clientY: number, altKey: boolean, shiftKey: boolean) {
   const current = guideDrag.value
   if (!current || !canvasSurface.value) return
   const bounds = canvasSurface.value.getBoundingClientRect()
@@ -1162,13 +1166,13 @@ function updateGuideFromClient(clientX: number, clientY: number, altKey: boolean
   const inside = current.axis === 'x' ? lx >= 0 : ly >= 0
   const world = screenToWorld(camera.value, { x: lx, y: ly })
   const rawValue = current.axis === 'x' ? world.x : world.y
-  const step = !props.free && !altKey && props.snapping ? props.snapStep : 0
+  const step = moveSnapEnabled({ altKey, shiftKey }) ? props.snapStep : 0
   const value = step ? quantize(rawValue, step) : rawValue
   guideDrag.value = { ...current, value, screen: { x: lx, y: ly }, inside }
 }
 
 function onWindowGuideMove(event: PointerEvent) {
-  updateGuideFromClient(event.clientX, event.clientY, event.altKey)
+  updateGuideFromClient(event.clientX, event.clientY, event.altKey, event.shiftKey)
 }
 
 function onWindowGuideEnd(event: PointerEvent) {
@@ -1197,7 +1201,7 @@ function stopWindowGuideListeners() {
 function startNewGuide(axis: 'x' | 'y', event: PointerEvent) {
   if (props.preview || !canvasSurface.value || event.button !== 0) return
   guideDrag.value = { axis, value: 0, screen: { x: 0, y: 0 }, inside: false }
-  updateGuideFromClient(event.clientX, event.clientY, event.altKey)
+  updateGuideFromClient(event.clientX, event.clientY, event.altKey, event.shiftKey)
   window.addEventListener('pointermove', onWindowGuideMove)
   window.addEventListener('pointerup', onWindowGuideEnd)
   window.addEventListener('pointercancel', onWindowGuideEnd)
@@ -1207,7 +1211,7 @@ function startExistingGuide(guide: UserGuide, event: PointerEvent) {
   if (pannable.value || props.tool || props.annotating || props.placement || props.measureMode || event.button !== 0) return
   event.stopPropagation()
   guideDrag.value = { id: guide.id, axis: guide.axis, value: guide.value, screen: localPoint(event), inside: true }
-  updateGuideFromClient(event.clientX, event.clientY, event.altKey)
+  updateGuideFromClient(event.clientX, event.clientY, event.altKey, event.shiftKey)
   window.addEventListener('pointermove', onWindowGuideMove)
   window.addEventListener('pointerup', onWindowGuideEnd)
   window.addEventListener('pointercancel', onWindowGuideEnd)
@@ -1419,15 +1423,16 @@ function isPlotHit(worldPoint: Point) {
   return false
 }
 
-function resolvePointer(event: MouseEvent, excludedVertex?: string) {
+function resolvePointer(event: MouseEvent, excludedVertex?: string, invertSnapOnShift = false) {
   const raw = screenToWorld(camera.value, localPoint(event))
   const arcBendStep = props.tool === 'arc' && activeDraft.value.length === 2
   const last = excludedVertex || arcBendStep
     ? undefined
     : (props.measureMode ? props.measurePoints?.at(-1) : activeDraft.value.at(-1))
-  const constrain = (props.angleLock || event.shiftKey) && !!last
+  const constrain = (props.angleLock || (!invertSnapOnShift && event.shiftKey)) && !!last
   const point = constrain ? constrainAngle(last, raw) : raw
-  if (props.free || event.altKey || !props.snapping) return { point }
+  const snapOn = invertSnapOnShift ? moveSnapEnabled(event) : (!props.free && !event.altKey && props.snapping)
+  if (!snapOn) return { point }
   const snap = chooseSnap(
     point,
     camera.value.scale,
@@ -1769,7 +1774,7 @@ function onPointerMove(event: PointerEvent) {
     } else if (labelGesture.moved || distance(labelGesture.startScreen, screen) >= 3) {
       const current = screenToWorld(camera.value, screen)
       const rawDelta = { x: current.x - labelGesture.startWorld.x, y: current.y - labelGesture.startWorld.y }
-      const step = !props.free && !event.altKey && props.snapping ? Math.min(100, props.snapStep) : 0
+      const step = moveSnapEnabled(event) ? Math.min(100, props.snapStep) : 0
       labelGesture.delta = step ? { x: quantize(rawDelta.x, step), y: quantize(rawDelta.y, step) } : rawDelta
       labelGesture.moved = true
       emit('labelPreview', {
@@ -1791,25 +1796,36 @@ function onPointerMove(event: PointerEvent) {
     if (note.moved || distance(note.startScreen, screen) >= 4) {
       if (!note.moved && canvasSurface.value) canvasSurface.value.setPointerCapture(event.pointerId)
       const current = screenToWorld(camera.value, screen)
-      const step = !props.free && !event.altKey && props.snapping ? props.snapStep : 0
       const rawDelta = { x: current.x - note.startWorld.x, y: current.y - note.startWorld.y }
-      note.delta = step
-        ? { x: quantize(rawDelta.x, step), y: quantize(rawDelta.y, step) }
-        : rawDelta
-      note.moved = true
-      if (note.part === 'body') {
-        const currentNote = props.annotations.find((item) => item.id === note.id)
-        if (currentNote?.kind === 'text') {
-          emit('labelPreview', {
-            kind: 'note',
-            id: note.id,
-            position: {
-              x: currentNote.position.x + note.delta.x,
-              y: currentNote.position.y + note.delta.y,
-            },
-            angle: currentNote.angle,
-          })
+      const currentNote = props.annotations.find((item) => item.id === note.id)
+      if (note.part === 'leader') {
+        if (currentNote?.kind === 'text' && currentNote.leader && event.shiftKey) {
+          const rawTarget = { x: currentNote.leader.x + rawDelta.x, y: currentNote.leader.y + rawDelta.y }
+          const aligned = constrainAngle(currentNote.position, rawTarget)
+          note.delta = { x: aligned.x - currentNote.leader.x, y: aligned.y - currentNote.leader.y }
+        } else {
+          const step = !props.free && !event.altKey && props.snapping ? props.snapStep : 0
+          note.delta = step
+            ? { x: quantize(rawDelta.x, step), y: quantize(rawDelta.y, step) }
+            : rawDelta
         }
+      } else {
+        const step = moveSnapEnabled(event) ? props.snapStep : 0
+        note.delta = step
+          ? { x: quantize(rawDelta.x, step), y: quantize(rawDelta.y, step) }
+          : rawDelta
+      }
+      note.moved = true
+      if (note.part === 'body' && currentNote?.kind === 'text') {
+        emit('labelPreview', {
+          kind: 'note',
+          id: note.id,
+          position: {
+            x: currentNote.position.x + note.delta.x,
+            y: currentNote.position.y + note.delta.y,
+          },
+          angle: currentNote.angle,
+        })
       }
     }
     return
@@ -1846,12 +1862,8 @@ function onPointerMove(event: PointerEvent) {
   if (pointDrag.value?.pointer === event.pointerId) {
     const gesture = pointDrag.value
     if (distance(gesture.start, localPoint(event)) >= 3 || gesture.moved) {
-      const snap = resolvePointer(event, gesture.id)
-      const point = event.shiftKey
-        ? (Math.abs(snap.point.x - gesture.originWorld.x) >= Math.abs(snap.point.y - gesture.originWorld.y)
-          ? { x: snap.point.x, y: gesture.originWorld.y }
-          : { x: gesture.originWorld.x, y: snap.point.y })
-        : snap.point
+      const snap = resolvePointer(event, gesture.id, true)
+      const point = snap.point
       pointDrag.value = { ...gesture, position: point, moved: true }
       pointer.value = {
         ...snap,
@@ -1890,11 +1902,8 @@ function onPointerMove(event: PointerEvent) {
     if (moved && selection.moving.length) {
       const start = screenToWorld(camera.value, selection.from)
       const currentRaw = screenToWorld(camera.value, to)
-      const raw = { x: currentRaw.x - start.x, y: currentRaw.y - start.y }
-      const rawDelta = event.shiftKey
-        ? (Math.abs(raw.x) >= Math.abs(raw.y) ? { x: raw.x, y: 0 } : { x: 0, y: raw.y })
-        : raw
-      if (props.free || event.altKey || !props.snapping) {
+      const rawDelta = { x: currentRaw.x - start.x, y: currentRaw.y - start.y }
+      if (!moveSnapEnabled(event)) {
         selection.delta = rawDelta
         pointer.value = { point: currentRaw, hud: `${formatMetres(rawDelta.x)}, ${formatMetres(rawDelta.y)}` }
       } else {

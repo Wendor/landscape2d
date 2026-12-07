@@ -3029,7 +3029,7 @@ function makeCopy() {
       > Сетка</label>
       <label
         class="view-option"
-        :title="`Привязка к сетке и объектам (удерживайте ${formatShortcut('Alt')} для отключения)`"
+        :title="`Привязка к сетке и объектам (удерживайте ${formatShortcut('Shift')} при перемещении для переключения, ${formatShortcut('Alt')} для отключения)`"
       ><input
         v-model="snapping"
         type="checkbox"

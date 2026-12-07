@@ -792,3 +792,76 @@ test('stacks label checkboxes vertically and supports dragging and rotating labe
   await expect(drawing.locator('.annotation-mark')).toHaveCount(2)
   await expect(notePanel).toBeVisible()
 })
+
+test('toggles grid snapping with Shift while moving notes', async ({ page }) => {
+  const project = createProject(20_000, 30_000)
+  project.annotations = [
+    { id: 'note-shift', kind: 'text', text: 'Метка', position: { x: 5000, y: 10_000 }, sizeMm: 4, angle: 0 },
+  ]
+
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'shift-snap.landplan.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(serializeProject(project)),
+  })
+
+  const optionsBar = page.getByRole('region', { name: 'Параметры инструмента' })
+  await optionsBar.getByLabel('Шаг').selectOption('1000')
+  const snapCheckbox = optionsBar.getByRole('checkbox', { name: 'Привязка' })
+  await expect(snapCheckbox).toBeChecked()
+
+  const drawing = page.getByLabel('Чертёж участка')
+  const noteEl = drawing.locator('[data-note-id="note-shift"] text')
+  await noteEl.click()
+  const notePanel = page.getByRole('region', { name: 'Параметры подписи' })
+  await expect(notePanel).toBeVisible()
+
+  const box1 = (await noteEl.boundingBox())!
+  await page.keyboard.down('Shift')
+  await page.mouse.move(box1.x + box1.width / 2, box1.y + box1.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box1.x + box1.width / 2 + 19, box1.y + box1.height / 2 - 13, { steps: 5 })
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+
+  const xWithShiftOn = Number((await notePanel.getByLabel('X, м').inputValue()).replace(',', '.'))
+  expect(Number.isInteger(xWithShiftOn)).toBe(false)
+
+  await snapCheckbox.uncheck()
+  await notePanel.getByLabel('X, м').fill('5')
+  await notePanel.getByLabel('Y, м').fill('10')
+  const box2 = (await noteEl.boundingBox())!
+  await page.keyboard.down('Shift')
+  await page.mouse.move(box2.x + box2.width / 2, box2.y + box2.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box2.x + box2.width / 2 + 43, box2.y + box2.height / 2 - 27, { steps: 5 })
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+
+  const xWithShiftOff = Number((await notePanel.getByLabel('X, м').inputValue()).replace(',', '.'))
+  const yWithShiftOff = Number((await notePanel.getByLabel('Y, м').inputValue()).replace(',', '.'))
+  expect(xWithShiftOff).not.toBe(5)
+  expect(Math.abs(xWithShiftOff - Math.round(xWithShiftOff))).toBeLessThan(0.01)
+  expect(Math.abs(yWithShiftOff - Math.round(yWithShiftOff))).toBeLessThan(0.01)
+
+  await notePanel.getByRole('checkbox', { name: 'Выноска' }).check()
+  const leaderHandle = drawing.locator('[data-note-id="note-shift"] .annotation-leader-handle')
+  await expect(leaderHandle).toBeVisible()
+  await leaderHandle.hover()
+  const leaderBox = (await leaderHandle.boundingBox())!
+  await page.keyboard.down('Shift')
+  await page.mouse.move(leaderBox.x + leaderBox.width / 2, leaderBox.y + leaderBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(leaderBox.x + 60, leaderBox.y - 25, { steps: 5 })
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+
+  const leaderLine = drawing.locator('[data-note-id="note-shift"] line')
+  const x1 = Number(await leaderLine.getAttribute('x1'))
+  const y1 = Number(await leaderLine.getAttribute('y1'))
+  const x2 = Number(await leaderLine.getAttribute('x2'))
+  const y2 = Number(await leaderLine.getAttribute('y2'))
+  const leaderAngle = Math.atan2(y2 - y1, x2 - x1)
+  expect(Math.abs(Math.sin(4 * leaderAngle))).toBeLessThan(0.05)
+})
