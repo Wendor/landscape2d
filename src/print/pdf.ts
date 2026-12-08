@@ -1,6 +1,6 @@
 import fontkit from '@pdf-lib/fontkit'
 import {
-  PDFDocument, LineCapStyle, LineJoinStyle, appendBezierCurve, clipEvenOdd, PDFOperator, PDFOperatorNames, closePath, degrees, endPath,
+  PDFDocument, PrintScaling, LineCapStyle, LineJoinStyle, appendBezierCurve, clipEvenOdd, PDFOperator, PDFOperatorNames, closePath, degrees, endPath,
   fill, grayscale, lineTo, moveTo, popGraphicsState, pushGraphicsState, rectangle, rgb, setDashPattern, setFillingColor,
   setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingColor, stroke,
 } from 'pdf-lib'
@@ -32,6 +32,7 @@ function color(hex = ink) {
 export async function writePdf(sheet: PrintSheet, fontBytes: Uint8Array): Promise<Uint8Array> {
   if (!sheet.fits) throw new RangeError(sheet.error ?? 'Лист не помещается на странице.')
   const document = await PDFDocument.create()
+  document.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None)
   const font = await embedFont(document, fontBytes)
   const pt = (mm: number) => mm * POINTS_PER_MM
   const y = (mm: number) => pt(sheet.height - mm)

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
+import { PDFDocument, PrintScaling } from 'pdf-lib'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createProject } from '../src/domain/project'
 import { createObject } from '../src/domain/scene'
@@ -246,4 +247,46 @@ it('exports the free legend at its paper coordinates after the plan', async () =
   } finally {
     await pdf.destroy()
   }
+})
+
+it.each(['A4', 'A3'] as const)('keeps the control bar at 100 mm and a 13 m edge at 100 mm at 1:130 on %s', async (format) => {
+  const sheet = buildSheet(createProject(13_000, 13_000), {
+    ...defaultPrintSettings, format, orientation: 'landscape', denominator: 130,
+  }, font.measure)
+  expect(sheet.fits).toBe(true)
+  expect(sheet.denominator).toBe(130)
+  const pdf = await getDocument({ data: await writePdf(sheet, fontBytes), useSystemFonts: false }).promise
+  try {
+    const page = await pdf.getPage(1)
+    const operators = await page.getOperatorList()
+    const lengths: number[] = []
+    operators.fnArray.forEach((op, index) => {
+      if (op !== OPS.constructPath) return
+      const [commands, coords] = operators.argsArray[index] as [number[], number[]]
+      let previous: number[] | undefined
+      let offset = 0
+      for (const command of commands) {
+        if (command !== OPS.moveTo && command !== OPS.lineTo) break
+        const point = coords.slice(offset, offset + 2)
+        if (command === OPS.lineTo && previous && Math.abs(point[1] - previous[1]) < .01) {
+          lengths.push(Math.abs(point[0] - previous[0]) * 25.4 / 72)
+        }
+        previous = point
+        offset += 2
+      }
+    })
+    expect(lengths.filter(length => Math.abs(length - 100) < .01)).toHaveLength(3)
+    expect(page.view[2] * 25.4 / 72).toBeCloseTo(format === 'A3' ? 420 : 297, 3)
+    expect(page.view[3] * 25.4 / 72).toBeCloseTo(format === 'A3' ? 297 : 210, 3)
+  } finally {
+    await pdf.destroy()
+  }
+})
+
+it('requests actual-size printing in the PDF viewer preferences', async () => {
+  const sheet = buildSheet(createProject(13_000, 13_000), {
+    ...defaultPrintSettings, denominator: 130,
+  }, font.measure)
+  const pdf = await PDFDocument.load(await writePdf(sheet, fontBytes))
+  expect(pdf.catalog.getOrCreateViewerPreferences().getPrintScaling()).toBe(PrintScaling.None)
 })
