@@ -37,10 +37,18 @@ function readPrintSettings(value: unknown): PrintSettings | undefined {
   const { legend = defaultPrintSettings.legend, grid = false, north = false, northAngle = 0, monochrome = false } = value
   if (typeof legend !== 'boolean' || typeof grid !== 'boolean' || typeof north !== 'boolean'
     || !isFiniteNumber(northAngle) || typeof monochrome !== 'boolean') return
+  const { legendPlacement, legendWidthMm } = value
+  const legendPosition = value.legendPosition === undefined ? undefined : readPoint(value.legendPosition)
+  const planOffset = value.planOffset === undefined ? undefined : readPoint(value.planOffset)
+  if ((legendPlacement !== undefined && legendPlacement !== 'below' && legendPlacement !== 'free')
+    || (legendWidthMm !== undefined && (!isFiniteNumber(legendWidthMm) || legendWidthMm < 30 || legendWidthMm > 1000))
+    || (value.legendPosition !== undefined && !legendPosition)
+    || (value.planOffset !== undefined && !planOffset)) return
   const { balance, stamp } = value
   if (balance !== undefined && typeof balance !== 'boolean') return
   if (stamp !== undefined && (!isRecord(stamp) || !['project', 'customer', 'date', 'sheet'].every(k => typeof stamp[k] === 'string' && (stamp[k] as string).length <= 200))) return
-  return { ...(balance !== undefined ? { balance } : {}), ...(stamp ? { stamp: stamp as PrintSettings['stamp'] } : {}), format, orientation, preferredOrientation, marginMm, denominator, legend, grid, north, northAngle, monochrome }
+  return { ...(legendPlacement ? { legendPlacement } : {}), ...(legendPosition ? { legendPosition } : {}),
+    ...(planOffset ? { planOffset } : {}), ...(legendWidthMm !== undefined ? { legendWidthMm } : {}), ...(balance !== undefined ? { balance } : {}), ...(stamp ? { stamp: stamp as PrintSettings['stamp'] } : {}), format, orientation, preferredOrientation, marginMm, denominator, legend, grid, north, northAngle, monochrome }
 }
 
 function readPoint(value: unknown): Point | undefined {

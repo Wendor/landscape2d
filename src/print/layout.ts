@@ -32,6 +32,9 @@ export interface PrintSheet {
   suggestedDenominator?: number
   marginMm: number
   planArea: PaperBounds
+  planBounds: PaperBounds
+  legendArea?: PaperBounds
+  legendMarks: PaperMark[]
   plan: PaperMark[]
   sheetMarks: PaperMark[]
 }
@@ -81,16 +84,19 @@ function compose(
   const planTop = margin + Math.max(title.length * TITLE_LEADING_MM + 9, settings.north ? 20 : 0)
   const footerTop = height - margin - footerHeight - (settings.stamp ? 28 : 0)
   const groups = settings.legend ? plantingLegend(project) : []
+  const freeLegend = settings.legendPlacement === 'free'
+  const legendWidth = freeLegend ? settings.legendWidthMm ?? 80 : insideWidth
   const legendSize = 3.2
   const legend = groups.map((group) => ({
     ...group, lines: wrapText(`${group.code ? `${group.code}  ` : ''}${group.species}  ·  ${group.count} шт.`,
-      insideWidth - 7, measure, legendSize),
+      legendWidth - (freeLegend ? 12 : 7), measure, legendSize),
   }))
-  const legendHeight = legend.length ? legend.reduce((total, entry) => total + Math.max(5, entry.lines.length * 4.2), 8) : 0
+  const legendTitle = freeLegend ? wrapText('Условные обозначения', legendWidth - 6, measure, 3.5) : ['Условные обозначения']
+  const legendHeight = legend.length ? legend.reduce((total, entry) => total + Math.max(5, entry.lines.length * 4.2), 8 + (legendTitle.length - 1) * 4.5) : 0
   const balance = settings.balance ? territoryBalance(project) : undefined
   const balanceHeight = balance ? 19 + balance.rows.length * 6 : 0
   const balanceTop = footerTop - balanceHeight
-  const legendTop = balanceTop - legendHeight
+  const legendTop = balanceTop - (freeLegend ? 0 : legendHeight)
   const planArea = { left: margin, top: planTop, width: insideWidth, height: legendTop - 4 - planTop }
 
   const original = planMarks(project, denominator, measure, settings.monochrome)
@@ -101,17 +107,31 @@ function compose(
   const planWidth = footprint.max.x - footprint.min.x
   const planHeight = footprint.max.y - footprint.min.y
 
+  const dx = planArea.left + (planArea.width - planWidth) / 2 - footprint.min.x + (settings.planOffset?.x ?? 0)
+  const dy = planArea.top + (planArea.height - planHeight) / 2 - footprint.min.y + (settings.planOffset?.y ?? 0)
+  const planBounds = { left: footprint.min.x + dx, top: footprint.min.y + dy, width: planWidth, height: planHeight }
+  const legendArea = freeLegend && legend.length ? {
+    left: settings.legendPosition?.x ?? margin + 3,
+    top: settings.legendPosition?.y ?? planTop + 3,
+    width: legendWidth, height: legendHeight + 6,
+  } : undefined
+  const outside = (box: PaperBounds, area: PaperBounds) => box.left < area.left - .001 || box.top < area.top - .001
+    || box.left + box.width > area.left + area.width + .001 || box.top + box.height > area.top + area.height + .001
+
   const invalidPaper = !Number.isFinite(margin) || margin < 0
     || planArea.width < CONTROL_LENGTH_MM || planArea.height <= 0
   const error = invalidPaper
     ? legend.length ? 'Легенда и заголовок не помещаются. Отключите легенду или выберите больший лист.'
       : 'Уменьшите поля или выберите лист, на котором помещаются заголовок и шкала.'
-    : planWidth > planArea.width || planHeight > planArea.height
+    : legendArea && outside(legendArea, { left: margin, top: planTop, width: insideWidth, height: balanceTop - planTop })
+      ? 'Легенда выходит за границы печатной области. Переместите её или уменьшите ширину.'
+    : outside(planBounds, planArea)
       ? 'План выходит за границы печатной области.'
       : undefined
 
   const plan: PaperMark[] = []
   const sheetMarks: PaperMark[] = []
+  const legendMarks: PaperMark[] = []
   const line = (x1: number, y1: number, x2: number, y2: number, widthMm: number) => {
     sheetMarks.push(paperLine({ x: x1, y: y1 }, { x: x2, y: y2 }, widthMm))
   }
@@ -120,8 +140,6 @@ function compose(
       sheetMarks.push(paperText(text, { x: margin, y: margin + TITLE_SIZE_MM + index * TITLE_LEADING_MM }, TITLE_SIZE_MM))
     })
     sheetMarks.push(paperText(`Масштаб 1:${denominator}`, { x: margin, y: planTop - 5 }, 3.5))
-    const dx = planArea.left + (planArea.width - planWidth) / 2 - footprint.min.x
-    const dy = planArea.top + (planArea.height - planHeight) / 2 - footprint.min.y
     if (settings.grid) {
       const area = { left: planArea.left, right: planArea.left + planArea.width, top: planArea.top, bottom: planArea.top + planArea.height }
       const step = 10
@@ -135,18 +153,27 @@ function compose(
     plan.push(...original.map((mark) => offsetMark(mark, dx, dy)))
 
     if (legend.length) {
-      let y = legendTop + 1
-      sheetMarks.push(paperText('Условные обозначения', { x: margin, y }, 3.5))
-      y += 5
+      const marks = freeLegend ? legendMarks : sheetMarks
+      const legendX = legendArea ? legendArea.left + 3 : margin
+      if (legendArea) {
+        marks.push(paperPath({ id: 'legend-background', kind: 'rectangle',
+          origin: { x: legendArea.left, y: legendArea.top }, widthMm: legendArea.width, lengthMm: legendArea.height, angle: 0,
+          family: 'figure', name: '', layerId: 'notes',
+          style: { fill: '#ffffff', opacity: 1, pattern: 'solid', stroke: '#ffffff', strokeMm: 0, strokeType: 'solid' },
+        }, point => point, 1, false))
+      }
+      let y = legendArea ? legendArea.top + 6 : legendTop + 1
+      legendTitle.forEach((text, index) => marks.push(paperText(text, { x: legendX, y: y + index * 4.5 }, 3.5)))
+      y += 5 + (legendTitle.length - 1) * 4.5
       for (const entry of legend) {
-        const center = { x: margin + 2, y: y - 1.05 }
+        const center = { x: legendX + 2, y: y - 1.05 }
         if (entry.exemplar.kind === 'circle') {
           const symbol = { ...entry.exemplar, center: { x: 0, y: 0 }, radiusMm: 1.4 }
-          sheetMarks.push(paperPath(symbol, (point) => ({ x: center.x + point.x, y: center.y + point.y }), 1, settings.monochrome))
-          sheetMarks.push(...plantMarks(symbol, center, 1.4, undefined, measure, settings.monochrome))
+          marks.push(paperPath(symbol, (point) => ({ x: center.x + point.x, y: center.y + point.y }), 1, settings.monochrome))
+          marks.push(...plantMarks(symbol, center, 1.4, undefined, measure, settings.monochrome))
         }
         entry.lines.forEach((text, index) => {
-          sheetMarks.push(paperText(text, { x: margin + 6, y: y + index * 4.2 }, legendSize))
+          marks.push(paperText(text, { x: legendX + 6, y: y + index * 4.2 }, legendSize))
         })
         y += Math.max(5, entry.lines.length * 4.2)
       }
@@ -237,7 +264,7 @@ function compose(
       sheetMarks.push(paperText('Контрольный отрезок 100 мм', { x: margin, y: controlY + 6 }, 3))
     }
   }
-  return { width, height, orientation, denominator, fits: !error, error, marginMm: margin, planArea, plan, sheetMarks }
+  return { width, height, orientation, denominator, fits: !error, error, marginMm: margin, planArea, planBounds, legendArea, legendMarks, plan, sheetMarks }
 }
 
 export function buildSheet(
@@ -271,6 +298,7 @@ export function buildSheet(
     const manual = candidates(manualDenominator)
     const fitting = manual.find((sheet) => sheet.fits)
     if (fitting) return fitting
+    if (manual[0].error?.startsWith('Легенда выходит')) return manual[0]
     const suggestion = denominators.find((denominator) =>
       denominator > manualDenominator && candidates(denominator).some((sheet) => sheet.fits),
     )

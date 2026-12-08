@@ -224,3 +224,26 @@ it('places the scale bar and 100 mm control line on a single footer row on A4 po
   expect(controlLine!.start.y).toBeCloseTo(scaleLine!.start.y, 4)
   expect(sheet.planArea.height).toBeGreaterThan(235)
 })
+
+it('exports the free legend at its paper coordinates after the plan', async () => {
+  const project = createProject(20_000, 20_000)
+  project.shapes.push(placeSample(catalog.find(s => s.family === 'tree')!, { x: 2000, y: 2000 }))
+  const sheet = buildSheet(project, {
+    ...defaultPrintSettings, denominator: 200, legendPlacement: 'free',
+    legendPosition: { x: 18, y: 45 }, legendWidthMm: 80, planOffset: { x: 5, y: -2 },
+  }, font.measure)
+  expect(sheet.fits).toBe(true)
+  const pdf = await getDocument({ data: await writePdf(sheet, fontBytes), useSystemFonts: true }).promise
+  try {
+    const page = await pdf.getPage(1)
+    const content = await page.getTextContent()
+    const title = content.items.find(item => 'str' in item && item.str === 'Условные обозначения')
+    expect(title && 'transform' in title).toBe(true)
+    if (title && 'transform' in title) {
+      expect(title.transform[4] * 25.4 / 72).toBeCloseTo(21, 2)
+      expect(sheet.height - title.transform[5] * 25.4 / 72).toBeCloseTo(51, 2)
+    }
+  } finally {
+    await pdf.destroy()
+  }
+})

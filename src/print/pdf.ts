@@ -116,7 +116,7 @@ export async function writePdf(sheet: PrintSheet, fontBytes: Uint8Array): Promis
   }
 
   const images = new Map<string, Awaited<ReturnType<PDFDocument['embedPng']>>>()
-  for (const mark of [...sheet.sheetMarks, ...sheet.plan]) {
+  for (const mark of [...sheet.sheetMarks, ...sheet.plan, ...sheet.legendMarks]) {
     if (mark.kind === 'image' && !images.has(mark.dataUrl)) images.set(mark.dataUrl,
       mark.dataUrl.startsWith('data:image/jpeg') ? await document.embedJpg(mark.dataUrl) : await document.embedPng(mark.dataUrl))
   }
@@ -137,5 +137,6 @@ export async function writePdf(sheet: PrintSheet, fontBytes: Uint8Array): Promis
   }
   sheet.sheetMarks.forEach(draw)
   sheet.plan.forEach(draw)
+  sheet.legendMarks.forEach(draw)
   return document.save()
 }

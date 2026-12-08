@@ -1,0 +1,6344 @@
+{
+  "schemaVersion": 4,
+  "id": "67d78c7e-a6c1-4229-9ea5-65f1eeb07e2f",
+  "title": "Сад «Тихая роща» • ландшафтный мастер-план",
+  "units": "mm",
+  "plot": {
+    "id": "7d75335a-5a6f-490a-92b4-39c1edf642f9",
+    "kind": "rectangle",
+    "origin": {
+      "x": 0,
+      "y": 0
+    },
+    "widthMm": 36000,
+    "lengthMm": 30000,
+    "angle": 0
+  },
+  "plotStyle": {
+    "fillEnabled": true,
+    "fill": "#f2f0df",
+    "opacity": 1,
+    "pattern": "solid",
+    "stroke": "#425a40",
+    "strokeMm": 0.5,
+    "strokeType": "solid",
+    "printFill": true
+  },
+  "shapes": [
+    {
+      "id": "6c2f90e1-79db-4c2c-be58-228ca3af14ae",
+      "name": "Западный миксбордер",
+      "family": "flowerbed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 450,
+        "y": 500
+      },
+      "widthMm": 3800,
+      "lengthMm": 28900,
+      "angle": 0,
+      "style": {
+        "fill": "#bbc7a0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "27bf9979-4f13-414a-8c06-014a0659bccb",
+      "name": "Северная посадочная полоса",
+      "family": "flowerbed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 4000,
+        "y": 500
+      },
+      "widthMm": 31500,
+      "lengthMm": 2700,
+      "angle": 0,
+      "style": {
+        "fill": "#c7c9a0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "2dee8b27-f396-4c8e-ae22-d645e69243e0",
+      "name": "Восточный миксбордер",
+      "family": "flowerbed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 32500,
+        "y": 3000
+      },
+      "widthMm": 3000,
+      "lengthMm": 26400,
+      "angle": 0,
+      "style": {
+        "fill": "#bec9a4",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "f41ea097-145e-44c4-a575-1a77360d53be",
+      "name": "Терраса из известняка",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 4400,
+        "y": 3800
+      },
+      "widthMm": 26800,
+      "lengthMm": 9700,
+      "angle": 0,
+      "style": {
+        "fill": "#ded7be",
+        "opacity": 1,
+        "pattern": "pavers",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "ba2358e1-5e59-481b-bcf6-d62a4144a47e",
+      "name": "Кольцевая прогулочная дорожка",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 15800,
+        "y": 18300
+      },
+      "radiusMm": 7700,
+      "style": {
+        "fill": "#d7cdb4",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "16581f31-5886-42b4-8a0a-a3d8d5a4d993",
+      "name": "Рабатка вокруг газона",
+      "family": "flowerbed",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 15800,
+        "y": 18300
+      },
+      "radiusMm": 6650,
+      "style": {
+        "fill": "#8fa96e",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "1a5daf75-4b1c-4331-8d05-8a8d140d30b5",
+      "name": "Круглый партерный газон",
+      "family": "lawn",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 15800,
+        "y": 18300
+      },
+      "radiusMm": 5900,
+      "style": {
+        "fill": "#b3cf89",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "6748c2e0-aa8e-44ec-a331-6f05dc4663f5",
+      "name": "Подход к дому",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 11700,
+        "y": 23200
+      },
+      "widthMm": 8200,
+      "lengthMm": 4200,
+      "angle": 0,
+      "style": {
+        "fill": "#d7cdb4",
+        "opacity": 1,
+        "pattern": "pavers",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "d65ceb8c-9df1-48b7-8bcd-6ca869df8eb4",
+      "name": "Жилой дом",
+      "family": "house",
+      "layerId": "buildings",
+      "kind": "rectangle",
+      "origin": {
+        "x": 6500,
+        "y": 26000
+      },
+      "widthMm": 18500,
+      "lengthMm": 3400,
+      "angle": 0,
+      "style": {
+        "fill": "#c7bdab",
+        "opacity": 1,
+        "pattern": "diagonal",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "7f13923a-7cef-48bb-93a2-48523225f19f",
+      "name": "Крыльцо",
+      "family": "steps",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 12500,
+        "y": 25200
+      },
+      "widthMm": 6300,
+      "lengthMm": 1300,
+      "angle": 0,
+      "style": {
+        "fill": "#e1d8c4",
+        "opacity": 1,
+        "pattern": "pavers",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "steps"
+    },
+    {
+      "id": "28e3d1db-ed52-429a-9b0f-93319a4c72fb",
+      "name": "Бассейн • каменное обрамление",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 17200,
+        "y": 4600
+      },
+      "widthMm": 12700,
+      "lengthMm": 6500,
+      "angle": 0,
+      "style": {
+        "fill": "#f3edda",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "06e8175f-1cc6-4a2c-9abb-7bf4fdd52ddf",
+      "name": "Бассейн 10 × 4 м",
+      "family": "water",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 18400,
+        "y": 5800
+      },
+      "widthMm": 10000,
+      "lengthMm": 4000,
+      "angle": 0,
+      "style": {
+        "fill": "#8bc9cb",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "pool"
+    },
+    {
+      "id": "a9f610db-f444-4732-992b-b5f623a5a1bc",
+      "name": "Спа",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 17900,
+        "y": 10800
+      },
+      "radiusMm": 1350,
+      "style": {
+        "fill": "#f1e8d5",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "81008ce1-08f1-4c37-a955-18764419de40",
+      "name": "Вода спа",
+      "family": "water",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 17900,
+        "y": 10800
+      },
+      "radiusMm": 1020,
+      "style": {
+        "fill": "#8bc9cb",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "8cf9a791-b0a3-4a81-8171-2add78993724",
+      "name": "Деревянная терраса",
+      "family": "terrace",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5100,
+        "y": 4500
+      },
+      "widthMm": 9700,
+      "lengthMm": 7600,
+      "angle": 0,
+      "style": {
+        "fill": "#c8a479",
+        "opacity": 1,
+        "pattern": "boardsH",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "9b21e669-8924-499e-bbe4-cbc5881ba0f7",
+      "name": "Пергола",
+      "family": "gazebo",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5700,
+        "y": 5100
+      },
+      "widthMm": 8500,
+      "lengthMm": 5600,
+      "angle": 0,
+      "style": {
+        "fill": "#dfcdb1",
+        "opacity": 1,
+        "pattern": "boardsV",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "683e42f3-bdcd-410e-9de7-24cbd912b62f",
+      "name": "Обеденный стол",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 8250,
+        "y": 6800
+      },
+      "widthMm": 3200,
+      "lengthMm": 1300,
+      "angle": 0,
+      "style": {
+        "fill": "#f3efdb",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "aca5d432-6b35-4674-8475-34a9f612ed67",
+      "name": "Кресло",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 8200,
+        "y": 6000
+      },
+      "widthMm": 620,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#8b9b80",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "8d6a2041-274a-4a03-b4f5-976d13399071",
+      "name": "Кресло",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 8200,
+        "y": 8350
+      },
+      "widthMm": 620,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#8b9b80",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "3a696de7-37ce-47ee-a291-ffcea4129cd8",
+      "name": "Кресло",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 9100,
+        "y": 6000
+      },
+      "widthMm": 620,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#8b9b80",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "2b022ac6-00ee-45b7-87bd-71c6be52c909",
+      "name": "Кресло",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 9100,
+        "y": 8350
+      },
+      "widthMm": 620,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#8b9b80",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "7978df9d-9241-4b61-9c91-1f0b964f8527",
+      "name": "Кресло",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 10000,
+        "y": 6000
+      },
+      "widthMm": 620,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#8b9b80",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "7f559d5d-fc54-4284-8831-58db8827880b",
+      "name": "Кресло",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 10000,
+        "y": 8350
+      },
+      "widthMm": 620,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#8b9b80",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "4d12e760-46ad-4654-b309-1786d3858109",
+      "name": "Кресло",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 10899.999999999998,
+        "y": 6000
+      },
+      "widthMm": 620,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#8b9b80",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "a8b48991-fe40-4ef9-aad4-d160146eb122",
+      "name": "Кресло",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 10899.999999999998,
+        "y": 8350
+      },
+      "widthMm": 620,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#8b9b80",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "61930458-6409-4770-8879-c3d6137e2f34",
+      "name": "Летняя кухня",
+      "family": "bbq",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5700,
+        "y": 10900
+      },
+      "widthMm": 7700,
+      "lengthMm": 800,
+      "angle": 0,
+      "style": {
+        "fill": "#a9a08c",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "bbq"
+    },
+    {
+      "id": "3b376155-d2ca-463a-89a5-fc463758c5f3",
+      "name": "Шезлонг",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 21000,
+        "y": 11550
+      },
+      "widthMm": 1700,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#f9f4e3",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "56a95fc3-e399-4a53-9b84-ece2253b66e8",
+      "name": "Подушка",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 21000,
+        "y": 11550
+      },
+      "widthMm": 450,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#9dac8c",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "7bfe4b15-6eca-4bf1-aac4-bec8d0c909c0",
+      "name": "Шезлонг",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 23700,
+        "y": 11550
+      },
+      "widthMm": 1700,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#f9f4e3",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "acd586ef-4f64-46f7-a4d9-a74124f2ea06",
+      "name": "Подушка",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 23700,
+        "y": 11550
+      },
+      "widthMm": 450,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#9dac8c",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "01e6ee31-791b-4b15-8cb7-5a61a19f7e10",
+      "name": "Шезлонг",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 26400,
+        "y": 11550
+      },
+      "widthMm": 1700,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#f9f4e3",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "f4823aa0-2a33-4f6d-9b73-c45474c25203",
+      "name": "Подушка",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 26400,
+        "y": 11550
+      },
+      "widthMm": 450,
+      "lengthMm": 650,
+      "angle": 0,
+      "style": {
+        "fill": "#9dac8c",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "5c394278-f00c-41ab-8c42-91e0e2a0efd8",
+      "name": "Гравийная площадка у костра",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 28400,
+        "y": 19500
+      },
+      "radiusMm": 3300,
+      "style": {
+        "fill": "#d6ceba",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "2ba6aaf4-f48a-4aa2-b238-72b2b1ee414e",
+      "name": "Очаг",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 28400,
+        "y": 19500
+      },
+      "radiusMm": 750,
+      "style": {
+        "fill": "#ad8b70",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "c85617e9-6a59-426a-9f00-04123adbc18f",
+      "name": "Чаша очага",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 28400,
+        "y": 19500
+      },
+      "radiusMm": 480,
+      "style": {
+        "fill": "#63594b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "30d91811-bc63-4416-8273-ea5ba202de88",
+      "name": "Кресло у очага",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 30299.999999999996,
+        "y": 19500
+      },
+      "radiusMm": 480,
+      "style": {
+        "fill": "#9caa8b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "5b4c2c67-27f6-4cb9-a062-ddeccef8d6a4",
+      "name": "Кресло у очага",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 28986.47641799284,
+        "y": 21307.22035489264
+      },
+      "radiusMm": 480,
+      "style": {
+        "fill": "#9caa8b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "2acac995-a8b5-4a1c-8c09-c0b072691aea",
+      "name": "Кресло у очага",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 26862.057461959696,
+        "y": 20615.675916064407
+      },
+      "radiusMm": 480,
+      "style": {
+        "fill": "#9caa8b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "77ddfa3e-92ce-4911-b38b-ae05cfa61f57",
+      "name": "Кресло у очага",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 26864.08460222958,
+        "y": 18381.53502920666
+      },
+      "radiusMm": 480,
+      "style": {
+        "fill": "#9caa8b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "d2f1a006-46ed-4e21-a3eb-85de3556afda",
+      "name": "Кресло у очага",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 28989.75500033036,
+        "y": 17693.846894755225
+      },
+      "radiusMm": 480,
+      "style": {
+        "fill": "#9caa8b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "30dee517-804c-4580-8aad-995d03279dcf",
+      "name": "Декоративный огород • гравий",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 26300,
+        "y": 24000
+      },
+      "widthMm": 5600,
+      "lengthMm": 5100,
+      "angle": 0,
+      "style": {
+        "fill": "#ded6bf",
+        "opacity": 1,
+        "pattern": "dots",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "7036e1b8-b0a8-4385-b6da-52cd5195777a",
+      "name": "Приподнятая грядка",
+      "family": "bed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 26800,
+        "y": 24500
+      },
+      "widthMm": 1800,
+      "lengthMm": 850,
+      "angle": 0,
+      "style": {
+        "fill": "#ae9067",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "725d8009-8f3e-4d1a-a6a8-daadf9fa9a3b",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27050,
+        "y": 24900
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "a990be5a-fd6a-4058-9474-335f59bf177d",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27450,
+        "y": 24900
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "28d4fc09-c18c-4ce0-a193-6248e0e95b4d",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27850,
+        "y": 24900
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "cea690e7-0ed5-433c-aa9f-a09900f2f4d6",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 28250,
+        "y": 24900
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "0df7876e-92d7-4adf-b212-faf766c3794b",
+      "name": "Приподнятая грядка",
+      "family": "bed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 26800,
+        "y": 25900
+      },
+      "widthMm": 1800,
+      "lengthMm": 850,
+      "angle": 0,
+      "style": {
+        "fill": "#ae9067",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "4f6906dc-b23d-4dcf-8c02-a3f4b897c497",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27050,
+        "y": 26299.999999999996
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "77cd9e5d-e522-49e7-befd-e04db6d888c8",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27450,
+        "y": 26299.999999999996
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "5f8a69de-b038-4920-a84f-dd5f3ac3d42c",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27850,
+        "y": 26299.999999999996
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "c93fa3f5-fc66-4f6d-8dd6-587b9f03f184",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 28250,
+        "y": 26299.999999999996
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "c27c8b49-16a8-4dcd-86c0-289559a28fde",
+      "name": "Приподнятая грядка",
+      "family": "bed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 26800,
+        "y": 27300
+      },
+      "widthMm": 1800,
+      "lengthMm": 850,
+      "angle": 0,
+      "style": {
+        "fill": "#ae9067",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "a68594f3-0dc2-472d-8439-c07cc4c23f3a",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27050,
+        "y": 27700
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "3d8f62a2-477f-4604-be51-69583182bf48",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27450,
+        "y": 27700
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "65504c8b-5f41-4a3f-beea-cf9876f598b9",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27850,
+        "y": 27700
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "2829d88c-5dc7-4251-80f0-2bb7d768b9e7",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 28250,
+        "y": 27700
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "ff80a4ee-16ae-4c6f-b1fd-132db32fc895",
+      "name": "Приподнятая грядка",
+      "family": "bed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 29300,
+        "y": 24500
+      },
+      "widthMm": 1800,
+      "lengthMm": 850,
+      "angle": 0,
+      "style": {
+        "fill": "#ae9067",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "87eb360e-e819-4a36-8dec-8af65ac437f7",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29550,
+        "y": 24900
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "32b77a9e-7b9c-4cc5-8b23-1ca6bce386a3",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29950,
+        "y": 24900
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "57a4503d-a3db-4707-8c56-9081c08ffd3b",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30350,
+        "y": 24900
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "0fddb588-82a6-4a19-b2ee-945b2b027e98",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30750,
+        "y": 24900
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "942383f3-983d-46e7-a448-f63bdf7834d2",
+      "name": "Приподнятая грядка",
+      "family": "bed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 29300,
+        "y": 25900
+      },
+      "widthMm": 1800,
+      "lengthMm": 850,
+      "angle": 0,
+      "style": {
+        "fill": "#ae9067",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "a3391cc3-870f-4875-b4fb-6ea88175d270",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29550,
+        "y": 26299.999999999996
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "5543f1f5-ed52-4899-b7b6-5715e0f74663",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29950,
+        "y": 26299.999999999996
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "55777f3f-015d-4863-9426-2eefdbec8a01",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30350,
+        "y": 26299.999999999996
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "be04f498-5b7d-4a98-b9b3-25b093d32bf4",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30750,
+        "y": 26299.999999999996
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "34b2b738-8ef4-42f7-b87e-80e72caae01d",
+      "name": "Приподнятая грядка",
+      "family": "bed",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 29300,
+        "y": 27300
+      },
+      "widthMm": 1800,
+      "lengthMm": 850,
+      "angle": 0,
+      "style": {
+        "fill": "#ae9067",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "f2ab5715-0c9e-4e65-a074-df951a5f5e81",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29550,
+        "y": 27700
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "5229fcd2-3543-499b-8d63-95e4d9dd7b21",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29950,
+        "y": 27700
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "5e409128-b534-4a35-b412-c25ee12de0a4",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30350,
+        "y": 27700
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "268eb5fe-f98a-4d49-b725-04dcb50ab930",
+      "name": "Пряные травы",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30750,
+        "y": 27700
+      },
+      "radiusMm": 160,
+      "style": {
+        "fill": "#7f9c68",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Пряные травы",
+        "symbol": "round"
+      }
+    },
+    {
+      "id": "4d21589b-62f0-4883-820e-c101cdb84694",
+      "name": "Пошаговая плита",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5400,
+        "y": 13000
+      },
+      "widthMm": 1100,
+      "lengthMm": 700,
+      "angle": 0,
+      "style": {
+        "fill": "#e5e0cc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "a7456bd5-df1b-471e-bf01-7889b7c40eb0",
+      "name": "Пошаговая плита",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5400,
+        "y": 14500
+      },
+      "widthMm": 1100,
+      "lengthMm": 700,
+      "angle": 0,
+      "style": {
+        "fill": "#e5e0cc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "32e3a3ed-1bfb-4c2f-880c-87d919915906",
+      "name": "Пошаговая плита",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5400,
+        "y": 16000
+      },
+      "widthMm": 1100,
+      "lengthMm": 700,
+      "angle": 0,
+      "style": {
+        "fill": "#e5e0cc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "22ec16c2-c3bc-481f-8850-cee571edfc10",
+      "name": "Пошаговая плита",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5400,
+        "y": 17500
+      },
+      "widthMm": 1100,
+      "lengthMm": 700,
+      "angle": 0,
+      "style": {
+        "fill": "#e5e0cc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "0410ecd8-dddf-4b4c-b4c5-b60597d2442d",
+      "name": "Пошаговая плита",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5400,
+        "y": 19000
+      },
+      "widthMm": 1100,
+      "lengthMm": 700,
+      "angle": 0,
+      "style": {
+        "fill": "#e5e0cc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "5e4848cd-7fca-4d76-86c8-d32aec4f288b",
+      "name": "Пошаговая плита",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5400,
+        "y": 20500
+      },
+      "widthMm": 1100,
+      "lengthMm": 700,
+      "angle": 0,
+      "style": {
+        "fill": "#e5e0cc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "9e101448-2ea4-419a-b21b-94d26e0321f9",
+      "name": "Пошаговая плита",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5400,
+        "y": 22000
+      },
+      "widthMm": 1100,
+      "lengthMm": 700,
+      "angle": 0,
+      "style": {
+        "fill": "#e5e0cc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "577a3569-327f-4f32-94cc-e9958abb0673",
+      "name": "Пошаговая плита",
+      "family": "paving",
+      "layerId": "surfaces",
+      "kind": "rectangle",
+      "origin": {
+        "x": 5400,
+        "y": 23500
+      },
+      "widthMm": 1100,
+      "lengthMm": 700,
+      "angle": 0,
+      "style": {
+        "fill": "#e5e0cc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "1a6a213e-3d10-4fd3-a294-39fa4739ce29",
+      "name": "Цветник • белый сад",
+      "family": "flowerbed",
+      "layerId": "surfaces",
+      "kind": "polygon",
+      "vertices": [
+        {
+          "x": 4500,
+          "y": 13000,
+          "id": "f38d16a7-3545-47a2-af80-38b945834082"
+        },
+        {
+          "x": 7500,
+          "y": 12700,
+          "id": "15c7f781-57e4-4f6a-a4b3-65306e5f4b47"
+        },
+        {
+          "x": 9100,
+          "y": 14400,
+          "id": "0bf16174-ec84-4348-917a-0503311c0274"
+        },
+        {
+          "x": 8100,
+          "y": 17000,
+          "id": "6a7a67d8-5f37-440a-942b-a0310a98580e"
+        },
+        {
+          "x": 6500,
+          "y": 20500,
+          "id": "8368e4a1-909d-43bf-90ec-7cd1af013391"
+        },
+        {
+          "x": 4400,
+          "y": 22500,
+          "id": "081ea794-cbe6-400f-810c-42deda65083f"
+        }
+      ],
+      "smooth": true,
+      "style": {
+        "fill": "#b9bb91",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "2e85b660-4618-4c89-ba55-5a0799b92a42",
+      "name": "Цветник • шалфей и злаки",
+      "family": "flowerbed",
+      "layerId": "surfaces",
+      "kind": "polygon",
+      "vertices": [
+        {
+          "x": 20900,
+          "y": 14000,
+          "id": "876a840b-c7ce-4276-917d-fb3347f5bb49"
+        },
+        {
+          "x": 25500,
+          "y": 13000,
+          "id": "81bd4aee-ee12-4e62-9955-6970762cba85"
+        },
+        {
+          "x": 28800,
+          "y": 14500,
+          "id": "c61090e1-7174-4037-8b9e-efe22c9f92b4"
+        },
+        {
+          "x": 31700,
+          "y": 16000,
+          "id": "16b4a2c1-4f3b-41c7-82cb-7e9a03edf33b"
+        },
+        {
+          "x": 31000,
+          "y": 17400,
+          "id": "da4c843f-d6c7-47c7-bfe1-df2c179d9c5a"
+        },
+        {
+          "x": 27200,
+          "y": 15900,
+          "id": "7640a89c-7743-467c-8faa-ec8748eb689a"
+        },
+        {
+          "x": 23000,
+          "y": 16300,
+          "id": "3644dace-2b3e-4c5b-a0d1-bb071a4b6ff7"
+        }
+      ],
+      "smooth": true,
+      "style": {
+        "fill": "#c0b9a2",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "18c5e160-e364-4fd2-94f4-0a4c920d646e",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1250,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "7a8e6fa4-3870-451e-a8ed-499773e1a0c2",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 2630,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "bc0b2c28-54cb-43b8-86b1-092817e555bd",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 4010,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "62082ad6-8425-4465-8b9a-bea961456360",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5390,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "f488e58d-04c9-4b12-ac60-52f8417c6ed2",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6770,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "8cd3b5f7-db99-4c0a-b26f-574641bf15ec",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 8149.999999999998,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "d0d451e1-5531-4fa3-b5b0-1619d4b9dd61",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 9530,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "71c111ed-f8ac-40f6-a415-3e0bd5022ee7",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 10910,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "b5666ece-a7e0-4ff8-8f6a-210390b40ddb",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 12290,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "791561f6-5ad4-4b96-8ff9-76ed12d7d1c8",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 13669.999999999998,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "822a29bd-289a-41ea-94f8-23bf82a6e25f",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 15049.999999999998,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "02ad6579-e6de-44bb-a879-8c667bf63332",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 16430,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "4befc2ac-122c-43e6-b65c-04e7b60a25fe",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 17810,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "17efa21e-e527-427a-af31-6e958d1d30f3",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 19189.999999999996,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "65c91d56-6575-435d-b434-747b516e5273",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 20570,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "c43e2580-5dc2-4792-a165-05ba7b740a17",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 21950,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "03b52a7f-fb3b-4840-93d2-d329a854c144",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 23330,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "50d61fde-a80f-43a3-9de3-5bf9f4ae8edc",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 24709.999999999996,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "1044cc98-5958-4c24-b196-c1e93903431a",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 26089.999999999996,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "39574f1a-0c7e-42f3-b3cf-cb883e39d12c",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27470,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "839eff86-d259-4e7f-a334-08f5d917df34",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 28849.999999999996,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "683855d0-cc65-443d-86b4-edc4bb0c812b",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30229.999999999996,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "12d0c57a-65a0-476b-91fb-74701558b7d5",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 31610,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "ad5d18af-b6cd-47e7-871f-90cb2a0e40b7",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 32989.99999999999,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "fb6f3c73-0f8b-4692-920e-52bd27239da6",
+      "name": "Туя западная Smaragd",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34370,
+        "y": 1450
+      },
+      "radiusMm": 620,
+      "style": {
+        "fill": "#718b61",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Туя западная Smaragd",
+        "symbol": "conifer"
+      }
+    },
+    {
+      "id": "af635e92-2f55-430a-bd3f-007ad1f27ce3",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 3900
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "beeeb8b2-50e8-4829-9526-4c41ff778bab",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 4500
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#d8d5b5",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "11d7616b-80c7-4c3e-a6b3-9b2aec3204ad",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 5320
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "a8a55258-00f3-42fc-848b-1ef9465f4ce1",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 5900
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "a111053f-9821-4a94-8aae-d65650af2cc0",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 6740
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "f7bc7364-7b9b-4b2b-bb95-f65c52dfd742",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 7300
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "d3b1983d-3ac4-42ed-8722-359d5b0b5d70",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 8160
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "5f1e32fe-357a-4f78-9996-dd9284b93e25",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 8700
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#d8d5b5",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "6050fe20-8709-481a-8622-c2ba03e17367",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 9580
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "9d468bfa-1a4c-4d49-94f5-3e988d3fc415",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 10100
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "48b40227-4df6-43c7-a858-d14b99a9da31",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 11000
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "0dd85075-e39d-441d-8e1b-b2aac06d1865",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 11500
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "14d677ba-d73d-4143-ab5d-6424df372b2b",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 12420
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "8bda654c-5fde-4a4b-a1d9-a4fcd69ef9c1",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 12899.999999999998
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#d8d5b5",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "ab546b85-5cc1-45a2-bf01-2f2bd95dfaed",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 13840
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "8f15b0e9-3750-49f0-8485-ccd6949805ed",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 14299.999999999998
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "454fb99f-3599-464d-87f6-196302f16d5d",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 15260
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "09cb6d77-0d78-4579-bb76-4ecb6bcb6545",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 15700
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "7b93ef74-9866-42da-a92e-15352ef3e81f",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 16680
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "e0eb03a7-93b6-4ab0-b960-a5c11028e9fb",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 17100
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#d8d5b5",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "2d3f5bac-b341-4838-b768-049a69568222",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 18099.999999999996
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "aba22733-0621-416f-9460-fbd905243bf0",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 18500
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "13170f1c-4236-408b-b42e-da95d882a763",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 19520
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "16be1c77-b5b3-44ed-9dbd-be2833606749",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 19900
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "185a5314-0b1c-464f-b0e9-afde3bbda4d8",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 20939.999999999996
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "6eb1a356-f690-4757-b643-f72d6f46c0b1",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 21299.999999999996
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#d8d5b5",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "57423f56-5058-4dc0-b65c-ea9d8c62bdc1",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 22360
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "5b141676-5cff-4356-9c72-32897ed0e73b",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 22700
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "de683f9a-9b5e-4d5b-91ef-ff6cc6b7a5b7",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 23779.999999999996
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "74afa9de-5f70-465b-8484-ad67197cbae4",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 24099.999999999996
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "8d33d6b1-420a-434c-85f4-8c275f67fdba",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 25199.999999999996
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "6761ed29-cf5b-4109-acf3-b6e66ab065ea",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 25500
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#d8d5b5",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "8f1a4144-d65e-4ec7-b858-fcce4e4cdf9c",
+      "name": "Дёрен белый",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 1450,
+        "y": 26619.999999999996
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#95ad73",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Дёрен белый",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "81483d04-e02f-4fed-9246-390da40dd8a7",
+      "name": "Гортензия метельчатая",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 34100,
+        "y": 26900
+      },
+      "radiusMm": 720,
+      "style": {
+        "fill": "#a9b980",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия метельчатая",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "fd9d5066-0e24-4120-a3d7-967828149b9d",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 3000,
+        "y": 5000
+      },
+      "radiusMm": 1650,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "be6acf09-ca3e-43fc-a894-fe448aacccc7",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 3000,
+        "y": 12000
+      },
+      "radiusMm": 1700,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "886465a3-bc99-4033-adbf-5226c01a73a6",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 3000,
+        "y": 23500
+      },
+      "radiusMm": 1900,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "680737fb-d937-4525-9d29-822c2f0ca45f",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 7000,
+        "y": 2600
+      },
+      "radiusMm": 1450,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "65d86c19-02c3-4156-9f11-252e7bc2517e",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 13000,
+        "y": 2100
+      },
+      "radiusMm": 1400,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "e7abc398-1cef-466c-a618-b061b06d288e",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30900,
+        "y": 3200
+      },
+      "radiusMm": 1650,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "0a446883-106c-4515-9a9f-5f9f9508e39e",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 32000,
+        "y": 13800
+      },
+      "radiusMm": 1700,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "554f1fe2-013c-4def-a7ef-0b071b71c3a4",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 32000,
+        "y": 23000
+      },
+      "radiusMm": 1700,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "937cb3cd-46bc-431d-a12c-1be7d17f6e51",
+      "name": "Клён Гиннала",
+      "family": "tree",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 23700,
+        "y": 28200
+      },
+      "radiusMm": 1250,
+      "style": {
+        "fill": "#82a06a",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Клён Гиннала",
+        "symbol": "canopy"
+      }
+    },
+    {
+      "id": "0a11123a-85df-47ce-beff-71f6c8b867e5",
+      "name": "Гортензия Annabelle",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6200,
+        "y": 15000
+      },
+      "radiusMm": 850,
+      "style": {
+        "fill": "#d6d8b2",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия Annabelle",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "64b51614-3587-4696-9cf1-0ba628b521ae",
+      "name": "Гортензия Annabelle",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5300,
+        "y": 18800
+      },
+      "radiusMm": 850,
+      "style": {
+        "fill": "#d6d8b2",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия Annabelle",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "2a0b9bce-d3fb-4731-9277-72fa99569284",
+      "name": "Гортензия Annabelle",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 7700,
+        "y": 13900
+      },
+      "radiusMm": 850,
+      "style": {
+        "fill": "#d6d8b2",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия Annabelle",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "c50d6b2d-22ae-4c4e-ab01-add4312f0acf",
+      "name": "Гортензия Annabelle",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 23400,
+        "y": 14000
+      },
+      "radiusMm": 850,
+      "style": {
+        "fill": "#d6d8b2",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия Annabelle",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "52b7f6df-f924-4b52-ba75-f499f670af26",
+      "name": "Гортензия Annabelle",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 26500,
+        "y": 14500
+      },
+      "radiusMm": 850,
+      "style": {
+        "fill": "#d6d8b2",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия Annabelle",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "28941507-a270-4af5-94e8-c03c999b4504",
+      "name": "Гортензия Annabelle",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30200,
+        "y": 15500
+      },
+      "radiusMm": 850,
+      "style": {
+        "fill": "#d6d8b2",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Гортензия Annabelle",
+        "symbol": "cloud"
+      }
+    },
+    {
+      "id": "39a53b89-fd3c-48e6-8644-a393d2b18a40",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 22120,
+        "y": 18300
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "811f21a3-c120-42bb-b29d-e089c22ad8e9",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 22042.19031256127,
+        "y": 19288.66581905426
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "04a9648e-cd03-4710-ac54-9556d10aa03c",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 21810.67718298537,
+        "y": 20252.98740444967
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "2ff680af-4928-45f7-be66-2df1ad4840bd",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 21431.161232870487,
+        "y": 21169.219958353933
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "142cfe3b-9da5-4b08-819f-11ce4fb6cf23",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 20912.98740444967,
+        "y": 22014.80279448843
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "0d143119-6eb9-482f-83a1-84ce47f1d25c",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 20268.914857098982,
+        "y": 22768.914857098982
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "d925a25c-cb4f-4cd5-b7b7-5d2dd3a84d9d",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 19514.80279448843,
+        "y": 23412.98740444967
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "4412555f-d027-483a-9350-000424ae8915",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 18669.219958353937,
+        "y": 23931.161232870487
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "f5709f4a-809a-4bff-9427-f4c7c8914307",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 17752.98740444967,
+        "y": 24310.67718298537
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "51f096e2-69c3-4f85-b6ba-55d994769783",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 16788.66581905426,
+        "y": 24542.19031256127
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "14b590d7-7a18-4bf3-885d-800b72b714a4",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 15800,
+        "y": 24620
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "5d45a8fc-a2cd-45c4-ae6f-e79aea535541",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 14811.334180945742,
+        "y": 24542.19031256127
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "c177c258-9dae-4b53-b603-80044e8e9ac9",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 13847.012595550334,
+        "y": 24310.67718298537
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "507fb610-ebd0-4d84-a5b7-a9445d3f8932",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 12930.780041646065,
+        "y": 23931.161232870487
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "ae0355ba-d847-485c-88ce-d5d19dd6e562",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 12085.197205511571,
+        "y": 23412.98740444967
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "741214c3-3d7a-452a-bcb0-08343fe5f498",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 11331.08514290102,
+        "y": 22768.914857098982
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "b97764b7-b2e3-4162-8728-cc027dedc63a",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 10687.012595550334,
+        "y": 22014.80279448843
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "128e82b1-009c-4f38-89bf-971643aabd81",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 10168.838767129517,
+        "y": 21169.219958353937
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "8056a4ad-a283-405f-9427-e5500c8118fd",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 9789.32281701463,
+        "y": 20252.98740444967
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "664e2b11-0ab5-44db-b65b-bdf27bb3bded",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 9557.80968743873,
+        "y": 19288.66581905426
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "5c4c07a4-ec75-4f50-8e0c-23ed8f128ad3",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 9480,
+        "y": 18300
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "1551bd12-82f7-4da4-ad54-c21c6a3b3171",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 9557.80968743873,
+        "y": 17311.33418094574
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "2181d75b-b014-43a4-bb78-c8fedd1f929e",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 9789.322817014629,
+        "y": 16347.012595550335
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "e0cff89c-8608-4b8c-bbcc-9cd66aa3404a",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 10168.838767129515,
+        "y": 15430.780041646067
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "80cff7c4-559a-4a85-8d0c-e50bc83642a6",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 10687.012595550332,
+        "y": 14585.197205511571
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "e35fb7af-8d4d-479e-a8d1-3e38b8bf4d76",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 11331.085142901018,
+        "y": 13831.08514290102
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "761bc96f-19fb-4814-b089-938341ec05db",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 12085.19720551157,
+        "y": 13187.012595550334
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "32940975-5188-4c5d-910d-07b0d7f17f91",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 12930.780041646063,
+        "y": 12668.838767129517
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "9ce1b5c8-199f-459f-ba5d-9a1e67851d8e",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 13847.012595550332,
+        "y": 12289.32281701463
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "888cc269-069f-4c95-a9eb-9c4b785df77d",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 14811.33418094574,
+        "y": 12057.80968743873
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "95b3fa57-e293-403d-99de-b18b51ca5b6a",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 15799.999999999998,
+        "y": 11980
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "a42466b1-09b1-4f34-a2b8-216f14f10178",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 16788.66581905426,
+        "y": 12057.80968743873
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "ecabc4aa-eab4-4cc3-b0f8-049bd8c665ae",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 17752.987404449665,
+        "y": 12289.322817014629
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "58312edf-72c3-4468-8400-b7c759c576cc",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 18669.219958353933,
+        "y": 12668.838767129515
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "198f8752-a8bf-4aad-a3ea-f6b8b8fc593f",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 19514.802794488427,
+        "y": 13187.012595550332
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "433896cc-a10f-4238-9907-36de4c07d51d",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 20268.914857098982,
+        "y": 13831.085142901018
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "45452565-6de2-4408-9d92-6e34c3cce519",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 20912.987404449665,
+        "y": 14585.19720551157
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "ce4ee16e-9331-4651-a60d-639eaea801bf",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 21431.161232870487,
+        "y": 15430.780041646063
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "a864287a-a748-44d0-95bc-60ed4bc1ab77",
+      "name": "Шалфей Caradonna",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 21810.67718298537,
+        "y": 16347.012595550332
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#a78eae",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Шалфей Caradonna",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "612f78ab-c600-4ff8-a112-0faa48c7f039",
+      "name": "Котовник Walker’s Low",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 22042.19031256127,
+        "y": 17311.334180945738
+      },
+      "radiusMm": 230,
+      "style": {
+        "fill": "#9babc0",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Котовник Walker’s Low",
+        "symbol": "radiant"
+      }
+    },
+    {
+      "id": "a4aa0e52-44c5-4ae7-b039-12f1c1e07e83",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5527.9690923169255,
+        "y": 19564.247330650687
+      },
+      "radiusMm": 313.5319023579359,
+      "style": {
+        "fill": "#c6afbc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "2ad9a1c0-b8f6-43a1-b6d5-d7ac74926de5",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5691.435354715213,
+        "y": 18712.03002333641
+      },
+      "radiusMm": 293.26275642961264,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "47bf88be-673c-4903-876e-7214421ba2f8",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6814.066436793655,
+        "y": 14717.087673023343
+      },
+      "radiusMm": 264.9496592581272,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "ae6f3703-1ae4-48ea-b5f0-03c45c7b3bed",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6475.26580975391,
+        "y": 17080.49212023616
+      },
+      "radiusMm": 300.6995974853635,
+      "style": {
+        "fill": "#c6afbc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "44e022d1-1129-422d-b331-923900b8f08c",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5461.410005763173,
+        "y": 13528.124971315265
+      },
+      "radiusMm": 382.12844647467136,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "86f2c51d-8712-436c-8e03-f19211783884",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6115.108650131151,
+        "y": 15490.835927426815
+      },
+      "radiusMm": 331.2128780409694,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "32cdebac-7832-4da2-b0f6-eeb8ffe46264",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6179.850378725678,
+        "y": 18759.606072679162
+      },
+      "radiusMm": 283.73340129852295,
+      "style": {
+        "fill": "#c6afbc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "1136b95b-fb67-42bb-bf70-7b34c831c772",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5129.386866884306,
+        "y": 19354.145381599665
+      },
+      "radiusMm": 314.5970192924142,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "9321df0c-ca74-4c7e-b27e-4b5fdcfb75c4",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 4824.535900913179,
+        "y": 19209.790473803878
+      },
+      "radiusMm": 267.53904365003103,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "361e9911-12ca-4196-be07-1de5e7fc996b",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6757.54581852816,
+        "y": 14764.77201282978
+      },
+      "radiusMm": 340.463985465467,
+      "style": {
+        "fill": "#c6afbc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "9855d93c-8c59-4de1-819d-d5faeb2e7889",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5797.083413880318,
+        "y": 18273.848148062825
+      },
+      "radiusMm": 359.5439611375332,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "4e527372-5dc4-4133-96cf-7d1c1a0c8ef2",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6856.5624015871435,
+        "y": 18972.548689693213
+      },
+      "radiusMm": 289.9251075461507,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "d65f407f-ce4c-4f14-bcb6-6e076c0fae0e",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5313.921227306128,
+        "y": 14170.895067974925
+      },
+      "radiusMm": 280.0312948971987,
+      "style": {
+        "fill": "#c6afbc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "0a6fd07e-9849-443d-8c9e-f535ffe69863",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 4967.055661557242,
+        "y": 18422.019965946674
+      },
+      "radiusMm": 273.4472234174609,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "75a3e444-1113-46b2-9bde-0917269cf327",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5124.934214819223,
+        "y": 15219.002360478044
+      },
+      "radiusMm": 295.8523699641228,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "a5f986d1-358f-4ab7-949b-0efbbed21a86",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5247.851383360103,
+        "y": 19752.24371626973
+      },
+      "radiusMm": 247.2073531523347,
+      "style": {
+        "fill": "#c6afbc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "ef8abbd8-82c9-4194-af51-dd3de9df20bb",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5873.939354158938,
+        "y": 17297.82753251493
+      },
+      "radiusMm": 305.2420639246702,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "ecdfa7f2-f497-44e4-b4ea-d8eee515e4ee",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 7129.220387851819,
+        "y": 19064.78124856949
+      },
+      "radiusMm": 357.92637821286917,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "03fb54c2-29ca-4e15-9364-081797bdec0f",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 6346.2309694848955,
+        "y": 17833.828704431653
+      },
+      "radiusMm": 372.255757600069,
+      "style": {
+        "fill": "#c6afbc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "e5ea2b92-eb87-4317-90b3-124d94a290a8",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5037.939948448911,
+        "y": 14869.055580347776
+      },
+      "radiusMm": 312.5684433057904,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "3ebbf233-e97b-42e0-81dc-3d32e5d4e327",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5284.958371147513,
+        "y": 15775.83528868854
+      },
+      "radiusMm": 262.4489615112543,
+      "style": {
+        "fill": "#97ac76",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "abbae614-234e-412c-8791-6b2f4a6ddfc8",
+      "name": "Хоста и астильба",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 5089.3199294339865,
+        "y": 20903.32006663084
+      },
+      "radiusMm": 314.4490496441722,
+      "style": {
+        "fill": "#c6afbc",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Хоста и астильба",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "d6fcbcfa-40b9-492c-9f73-ebe438c1e4eb",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27744.803577195853,
+        "y": 14589.800473419018
+      },
+      "radiusMm": 324.6274523437023,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "c8529175-7a39-46df-b8b3-7742fecb8c35",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 26829.66980501078,
+        "y": 13826.283939229326
+      },
+      "radiusMm": 376.50132295675576,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "2344809a-8cf8-437a-a82a-0a93eaabb60e",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 24781.368480063975,
+        "y": 14437.734823743813
+      },
+      "radiusMm": 445.1538498513401,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "08d085b2-3aad-4413-a793-cd3d464b0c4e",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 26911.18283686228,
+        "y": 14861.27087827772
+      },
+      "radiusMm": 415.8800910692662,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "8e1fc615-decc-4b2d-812c-0697520b04f8",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 22261.02992007509,
+        "y": 15090.994673618115
+      },
+      "radiusMm": 415.9317350015044,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "56610bac-2aff-4e56-8e4f-7e9d3567cf92",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29578.763817204162,
+        "y": 14338.294886006042
+      },
+      "radiusMm": 273.11114841140807,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "c8acff73-ad0d-46ee-83bd-65c67681e27b",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27918.539211153984,
+        "y": 14458.733147731982
+      },
+      "radiusMm": 272.82872134819627,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "192c8b86-04df-40ee-bd43-0dab7a748abf",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 23107.706543290988,
+        "y": 14223.287935275584
+      },
+      "radiusMm": 267.8564877714962,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "267d8df7-a328-4534-8d4c-d253c29febb3",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 22788.464990910143,
+        "y": 14498.125664819965
+      },
+      "radiusMm": 370.4176474362612,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "0f0d0d3c-e82b-4029-afc6-aebbf4ca75c9",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 23431.559674208984,
+        "y": 13776.139065483585
+      },
+      "radiusMm": 282.8576021362096,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "bfe2ca2a-a154-468c-b483-215081bc6989",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 28633.421598933637,
+        "y": 13628.853389504366
+      },
+      "radiusMm": 448.76238917931914,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "9fd9617c-8007-448d-b13a-cf8c5b3fb1cd",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 22587.80353446491,
+        "y": 14873.86542595923
+      },
+      "radiusMm": 361.70121650211513,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "6e681db7-d404-4983-93d3-c937a62354bb",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 27157.529999036342,
+        "y": 13540.95979204867
+      },
+      "radiusMm": 355.78533727675676,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "21a6bb72-b912-4674-8d30-1d07988a9acc",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 30358.48846542649,
+        "y": 14181.532647972928
+      },
+      "radiusMm": 277.31561050750315,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "af0ef6d1-0b02-4638-b3a9-30b8bfedd396",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29370.711831375957,
+        "y": 14955.638421489857
+      },
+      "radiusMm": 278.8054068572819,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "34c4a0e0-3dd2-44f3-942e-4b17017ce65e",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 29517.822029301897,
+        "y": 14313.832260202616
+      },
+      "radiusMm": 443.43874282203615,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "b60c42da-3f21-47e8-b33e-2e67fcf2528e",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 25177.42499290034,
+        "y": 13675.951403868385
+      },
+      "radiusMm": 286.687009036541,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "49ec59aa-7bad-4723-b5eb-c285b9b79d3d",
+      "name": "Вейник Karl Foerster",
+      "family": "shrub",
+      "layerId": "plants",
+      "kind": "circle",
+      "center": {
+        "x": 26091.856432845816,
+        "y": 14618.993393750861
+      },
+      "radiusMm": 271.1822007317096,
+      "style": {
+        "fill": "#c8b87b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "plant": {
+        "species": "Вейник Karl Foerster",
+        "symbol": "spiky"
+      }
+    },
+    {
+      "id": "ee949254-aa24-4dc0-98f1-62b0a8e28343",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 23050,
+        "y": 18300
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "cf8b5049-273d-46eb-9882-790ebe746ffc",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 21571.607539480658,
+        "y": 22687.60144158629
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "238b217a-5fa1-4c69-bdb4-0a6c3252912d",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 17739.36650752826,
+        "y": 25285.79684427465
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "04cb2851-74fa-4dcb-ac48-cddf4e0a2f60",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 13116.188972703168,
+        "y": 25034.957933778052
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "ce89dc9f-9620-4250-b237-feabe40efec2",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 9587.556538075132,
+        "y": 22037.384945705613
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "f4783d6e-6998-47ab-a698-8933666c7aed",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 8592.559848416042,
+        "y": 17515.585274656714
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "e981e963-ad9a-47fa-9bf7-903fd31201f3",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 10536.990794548989,
+        "y": 13313.695345916187
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "e98aea10-a86f-44ed-a5fc-4aefd7b89c73",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 14627.847431435774,
+        "y": 11145.382025851535
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "a1b83a9a-99a8-4daf-9ba7-832d3cf2157a",
+      "name": "Светильник дорожки",
+      "family": "light",
+      "layerId": "surfaces",
+      "kind": "circle",
+      "center": {
+        "x": 19196.745866927737,
+        "y": 11894.95374602889
+      },
+      "radiusMm": 120,
+      "style": {
+        "fill": "#e7c780",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#53634e",
+        "strokeMm": 0.22,
+        "strokeType": "solid"
+      },
+      "symbol": "light"
+    },
+    {
+      "id": "433bfa06-f81b-4d2c-a7e6-64316ad9dc85",
+      "name": "Линия ведомости",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "line",
+      "vertices": [
+        {
+          "x": 800,
+          "y": 31900,
+          "id": "ff5e6122-f043-4e2d-b1a6-ccd3154de104"
+        },
+        {
+          "x": 35200,
+          "y": 31900,
+          "id": "dc748f58-28cf-4060-86d2-603d97989514"
+        }
+      ],
+      "style": {
+        "fill": "#7b806b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#7b806b",
+        "strokeMm": 0.18,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "cd1e5a61-5d3c-4a9e-b1b5-21cb7529ff69",
+      "name": "Масштабная линейка",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "line",
+      "vertices": [
+        {
+          "x": 800,
+          "y": 39000,
+          "id": "5ad53503-864e-45ca-854c-e8d57c95781c"
+        },
+        {
+          "x": 10800,
+          "y": 39000,
+          "id": "e2916ccc-72c7-41fa-a614-d4073a5f4f76"
+        }
+      ],
+      "style": {
+        "fill": "#334937",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#334937",
+        "strokeMm": 0.6,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "0509b192-8753-4ab2-9bbc-4ec8c7125223",
+      "name": "Деление масштаба",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "line",
+      "vertices": [
+        {
+          "x": 800,
+          "y": 38700,
+          "id": "3b785e83-53ce-4b5f-bef9-d2e977e818bc"
+        },
+        {
+          "x": 800,
+          "y": 39300,
+          "id": "08eb6d2e-8b81-481d-91c4-fd738a7eae39"
+        }
+      ],
+      "style": {
+        "fill": "#7b806b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#7b806b",
+        "strokeMm": 0.18,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "8e74af49-1e68-4312-8fbb-a65603ac1f24",
+      "name": "Деление масштаба",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "line",
+      "vertices": [
+        {
+          "x": 5800,
+          "y": 38700,
+          "id": "d68653b0-dcb0-45d9-91cf-9d95d2d470eb"
+        },
+        {
+          "x": 5800,
+          "y": 39300,
+          "id": "911b4f6e-fab8-409a-ad62-43c58d07278a"
+        }
+      ],
+      "style": {
+        "fill": "#7b806b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#7b806b",
+        "strokeMm": 0.18,
+        "strokeType": "solid"
+      }
+    },
+    {
+      "id": "eb7ce456-5122-4876-8639-bc32db95976e",
+      "name": "Деление масштаба",
+      "family": "figure",
+      "layerId": "surfaces",
+      "kind": "line",
+      "vertices": [
+        {
+          "x": 10800,
+          "y": 38700,
+          "id": "82675189-b5a9-4030-a24a-a538376a68ed"
+        },
+        {
+          "x": 10800,
+          "y": 39300,
+          "id": "64f2bab0-c9df-488e-8ba7-daa266f40ea9"
+        }
+      ],
+      "style": {
+        "fill": "#7b806b",
+        "opacity": 1,
+        "pattern": "solid",
+        "stroke": "#7b806b",
+        "strokeMm": 0.18,
+        "strokeType": "solid"
+      }
+    }
+  ],
+  "samples": [],
+  "annotations": [
+    {
+      "id": "0cd2997e-281a-414f-814a-73450bf49ead",
+      "kind": "text",
+      "text": "САД «ТИХАЯ РОЩА»",
+      "position": {
+        "x": 800,
+        "y": -2800
+      },
+      "sizeMm": 5.2,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "ab838e9f-9a6f-48d2-b0d7-e5acce96ed66",
+      "kind": "text",
+      "text": "ЛАНДШАФТНЫЙ МАСТЕР-ПЛАН   /   1 080 м²   /   36 × 30 м",
+      "position": {
+        "x": 800,
+        "y": -1300
+      },
+      "sizeMm": 2.5,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "5d490f3f-3a3b-466a-885b-16b9fe66f6aa",
+      "kind": "text",
+      "text": "01  ПЕРГОЛА",
+      "position": {
+        "x": 6100,
+        "y": 4000
+      },
+      "sizeMm": 2.6,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "52c15011-153c-48ad-8d81-351f9a9b40a8",
+      "kind": "text",
+      "text": "Обеденная терраса / лиственница",
+      "position": {
+        "x": 5700,
+        "y": 12600
+      },
+      "sizeMm": 2.1,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "094f71d8-b1f9-48be-9253-8b33dd93c04c",
+      "kind": "text",
+      "text": "02  БАССЕЙН",
+      "position": {
+        "x": 21000,
+        "y": 5300
+      },
+      "sizeMm": 2.6,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "20d68d3d-1f10-4d3a-88a3-7d859a91e1e4",
+      "kind": "text",
+      "text": "10 × 4 м · глубина 1,4 м",
+      "position": {
+        "x": 20000,
+        "y": 8100
+      },
+      "sizeMm": 2.3,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "a30127ea-cd6a-4cf1-b9be-07cf293854fc",
+      "kind": "text",
+      "text": "СПА",
+      "position": {
+        "x": 17000,
+        "y": 11100
+      },
+      "sizeMm": 2.1,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "6e714272-49b3-4f12-8faf-4ee102d5a577",
+      "kind": "text",
+      "text": "03  ПАРТЕРНЫЙ\n      ГАЗОН",
+      "position": {
+        "x": 13500,
+        "y": 18000
+      },
+      "sizeMm": 3.2,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "8d7049af-023c-48ab-a1c3-1c0b1924a086",
+      "kind": "text",
+      "text": "Диаметр 11,8 м\nСмесь овсяницы и мятлика",
+      "position": {
+        "x": 12300,
+        "y": 20000
+      },
+      "sizeMm": 2.2,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "79c88e9e-0fd0-4e20-8844-6d36fff3694d",
+      "kind": "text",
+      "text": "04  ОЧАГ",
+      "position": {
+        "x": 26500,
+        "y": 23000
+      },
+      "sizeMm": 2.6,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "8898b8f3-07b4-44f9-99dd-a6047943d297",
+      "kind": "text",
+      "text": "05  ОГОРОД",
+      "position": {
+        "x": 26700,
+        "y": 29900
+      },
+      "sizeMm": 2.4,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "0f749e61-8cd6-4cdc-8383-c9bb7069de68",
+      "kind": "text",
+      "text": "06  ЖИЛОЙ ДОМ",
+      "position": {
+        "x": 11000,
+        "y": 28000
+      },
+      "sizeMm": 3.3,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "a6339a1b-7664-4bcd-9d36-768a4b08fdeb",
+      "kind": "text",
+      "text": "БЕЛЫЙ САД\nГортензия · хоста · астильба",
+      "position": {
+        "x": -6000,
+        "y": 14000
+      },
+      "sizeMm": 2.4,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true,
+      "leader": {
+        "x": 6100,
+        "y": 16000
+      }
+    },
+    {
+      "id": "c83b0433-b52d-4ae2-9d37-955150990117",
+      "kind": "text",
+      "text": "КЛЁН ГИННАЛА\nМногоствольная форма",
+      "position": {
+        "x": -6000,
+        "y": 22800
+      },
+      "sizeMm": 2.4,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false,
+      "leader": {
+        "x": 3000,
+        "y": 23500
+      }
+    },
+    {
+      "id": "ad483cf1-4557-414c-b85f-35f9309b6b6c",
+      "kind": "text",
+      "text": "ЖИВАЯ ИЗГОРОДЬ\nТуя Smaragd · шаг 1,38 м",
+      "position": {
+        "x": 7000,
+        "y": -300
+      },
+      "sizeMm": 2.3,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false,
+      "leader": {
+        "x": 9000,
+        "y": 1450
+      }
+    },
+    {
+      "id": "4721fbff-3351-48ab-a55e-d539f6d37a1f",
+      "kind": "text",
+      "text": "ЗЛАКОВЫЙ МИКСБОРДЕР\nВейник · шалфей · котовник",
+      "position": {
+        "x": 37200,
+        "y": 12700
+      },
+      "sizeMm": 2.4,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true,
+      "leader": {
+        "x": 28000,
+        "y": 14500
+      }
+    },
+    {
+      "id": "7e314a58-21a2-45c5-b032-9fdd993cf794",
+      "kind": "text",
+      "text": "ВЕЧЕРНЯЯ ГОСТИНАЯ\nГравий · кресла · стальная чаша",
+      "position": {
+        "x": 37200,
+        "y": 19000
+      },
+      "sizeMm": 2.4,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false,
+      "leader": {
+        "x": 29000,
+        "y": 20000
+      }
+    },
+    {
+      "id": "60a2d944-e703-47ea-bb24-d2b790a05cb3",
+      "kind": "text",
+      "text": "ПРЯНЫЙ САД\n6 грядок: тимьян, мята,\nрозмарин, салат и базилик",
+      "position": {
+        "x": 37200,
+        "y": 25000
+      },
+      "sizeMm": 2.4,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false,
+      "leader": {
+        "x": 30000,
+        "y": 26000
+      }
+    },
+    {
+      "id": "64a2b1f4-ed1d-47cb-b0d5-2f3a7837005d",
+      "kind": "text",
+      "text": "ПАЛИТРА ПОСАДОК",
+      "position": {
+        "x": 800,
+        "y": 33200
+      },
+      "sizeMm": 3.1,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "152773dc-1a98-4a00-94ec-a3122e8e877a",
+      "kind": "text",
+      "text": "01  Клён Гиннала — 9 шт.\n02  Туя Smaragd — 25 шт.\n03  Дёрен белый — 17 шт.",
+      "position": {
+        "x": 800,
+        "y": 34800
+      },
+      "sizeMm": 2.25,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "f91a64da-0de7-41f1-b59c-9a56bfbbccb6",
+      "kind": "text",
+      "text": "04  Гортензия — 23 шт.\n05  Шалфей и котовник — 40 шт.\n06  Вейник — 18 шт.",
+      "position": {
+        "x": 13000,
+        "y": 34800
+      },
+      "sizeMm": 2.25,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "0aaa2e65-3aaa-493c-a34c-0e80a1492455",
+      "kind": "text",
+      "text": "МАТЕРИАЛЫ И ДЕТАЛИ",
+      "position": {
+        "x": 26000,
+        "y": 33200
+      },
+      "sizeMm": 3.1,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    },
+    {
+      "id": "17f68961-7184-4d4e-b7aa-99b75ed96da1",
+      "kind": "text",
+      "text": "Известняк · лиственница · гравий\nПошаговые плиты 1 100 × 700 мм\nТёплый свет вдоль дорожки",
+      "position": {
+        "x": 26000,
+        "y": 34800
+      },
+      "sizeMm": 2.25,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "46c7815a-6a22-442e-9e96-381ad56091cd",
+      "kind": "text",
+      "text": "0",
+      "position": {
+        "x": 800,
+        "y": 40200
+      },
+      "sizeMm": 2.2,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "2a4b8903-2ae0-4e5a-9833-a99d26fc48a0",
+      "kind": "text",
+      "text": "5",
+      "position": {
+        "x": 5800,
+        "y": 40200
+      },
+      "sizeMm": 2.2,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "0b1767e8-c137-4a91-8ada-7e1ecd4796ee",
+      "kind": "text",
+      "text": "10",
+      "position": {
+        "x": 10800,
+        "y": 40200
+      },
+      "sizeMm": 2.2,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "b8422426-f66e-4193-a1df-2a7e81166841",
+      "kind": "text",
+      "text": "м",
+      "position": {
+        "x": 12000,
+        "y": 40200
+      },
+      "sizeMm": 2.2,
+      "angle": 0,
+      "color": "#334937",
+      "bold": false
+    },
+    {
+      "id": "11296cfd-99ff-4858-9f7b-61ba221b18fe",
+      "kind": "text",
+      "text": "КОНЦЕПЦИЯ · ЛИСТ 01",
+      "position": {
+        "x": 26000,
+        "y": 40200
+      },
+      "sizeMm": 2.2,
+      "angle": 0,
+      "color": "#334937",
+      "bold": true
+    }
+  ],
+  "layers": [
+    {
+      "id": "site",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "surfaces",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "buildings",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "plants",
+      "visible": true,
+      "locked": false
+    },
+    {
+      "id": "notes",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "groups": [],
+  "printSettings": {
+    "format": "A3",
+    "orientation": "landscape",
+    "preferredOrientation": "landscape",
+    "marginMm": 10,
+    "denominator": 150,
+    "legend": false,
+    "grid": false,
+    "north": true,
+    "northAngle": 0,
+    "monochrome": false
+  }
+}

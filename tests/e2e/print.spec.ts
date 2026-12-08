@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { createProject } from '../../src/domain/project'
+import { catalog, placeSample } from '../../src/catalog/catalog'
 
 test('previews, blocks overflow and exports at the preserved manual scale', async ({ page }) => {
   await page.goto('/')
@@ -31,4 +33,50 @@ test('previews, blocks overflow and exports at the preserved manual scale', asyn
   await expect(dialog.getByLabel('Формат бумаги')).toHaveValue('A3')
   await expect(dialog.getByLabel('Ориентация')).toHaveValue('landscape')
   await expect(denominator).toHaveValue('200')
+})
+
+test('freely places legend and drawing, preserves scale and saves positions', async ({ page }) => {
+  await page.goto('/')
+  const project = createProject(20_000, 20_000)
+  project.shapes.push(placeSample(catalog.find(s => s.family === 'tree')!, { x: 2000, y: 2000 }))
+  await page.locator('input[type="file"]').setInputFiles({ name: 'garden.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) })
+  await page.getByRole('button', { name: 'Печать', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Печать плана' })
+  await dialog.getByLabel('Подбор масштаба').selectOption('auto')
+  await dialog.getByLabel('Размещение легенды').selectOption('free')
+  await expect(dialog.locator('.print-block-guide')).toBeVisible()
+  await dialog.getByLabel('Легенда X, мм', { exact: true }).fill('15')
+  await dialog.getByLabel('Легенда Y, мм', { exact: true }).fill('40')
+  const scale = await dialog.getByLabel('Масштаб листа').textContent()
+  const svg = dialog.getByRole('img', { name: 'Предпросмотр печатного листа' })
+  const box = (await svg.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 12, y + 8, { steps: 4 })
+  await page.mouse.up()
+  const legendX = await dialog.getByLabel('Легенда X, мм', { exact: true }).inputValue()
+  expect(Number(legendX)).toBeGreaterThan(15)
+  await expect(dialog.getByLabel('Масштаб листа')).toHaveText(scale!)
+  await dialog.getByLabel('Перемещать на листе').selectOption('plan')
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 8, y, { steps: 4 })
+  await page.mouse.up()
+  const planX = await dialog.getByLabel('Сдвиг рисунка X, мм', { exact: true }).inputValue()
+  expect(Number(planX)).toBeGreaterThan(0)
+  await expect(dialog.getByLabel('Легенда X, мм', { exact: true })).toHaveValue(legendX)
+  await expect(dialog.getByLabel('Масштаб листа')).toHaveText(scale!)
+  await expect(dialog.getByRole('link', { name: 'Скачать PDF', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await expect(page.getByText('Сохранено', { exact: true })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: /Продолжить:/ }).click()
+  await page.getByRole('button', { name: 'Печать', exact: true }).click()
+  await expect(dialog.getByLabel('Размещение легенды')).toHaveValue('free')
+  await expect(dialog.getByLabel('Легенда X, мм', { exact: true })).toHaveValue(legendX)
+  await expect(dialog.getByLabel('Сдвиг рисунка X, мм', { exact: true })).toHaveValue(planX)
+  await dialog.getByRole('button', { name: 'Сбросить размещение' }).click()
+  await expect(dialog.getByLabel('Сдвиг рисунка X, мм', { exact: true })).toHaveValue('0')
 })

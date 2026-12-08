@@ -22,6 +22,15 @@ const mode = ref(props.settings.denominator === null ? 'auto' : 'manual')
 const denominatorText = ref(String(props.settings.denominator ?? 100))
 const marginText = ref(String(props.settings.marginMm))
 const legend = ref(props.settings.legend)
+const legendPlacement = ref(props.settings.legendPlacement ?? 'below')
+const legendPosition = ref(props.settings.legendPosition)
+const legendWidthMm = ref(props.settings.legendWidthMm ?? 80)
+const planOffset = ref({ ...(props.settings.planOffset ?? { x: 0, y: 0 }) })
+const moveTarget = ref<'plan' | 'legend'>('legend')
+const preview = ref<SVGSVGElement>()
+const dragging = ref(false)
+let drag: { pointerId: number; x: number; y: number; origin: { x: number; y: number }; target: 'plan' | 'legend' } | undefined
+
 const grid = ref(props.settings.grid)
 const north = ref(props.settings.north)
 const northAngle = ref(String(props.settings.northAngle))
@@ -49,11 +58,18 @@ const settingsCheck = computed(() => {
   }
   const heading = Number(northAngle.value.replace(',', '.'))
   if (north.value && !Number.isFinite(heading)) return { error: 'Введите направление севера в градусах.' }
+  if (!Number.isFinite(legendWidthMm.value) || legendWidthMm.value < 30 || legendWidthMm.value > 1000
+    || ![planOffset.value.x, planOffset.value.y, ...(legendPosition.value ? [legendPosition.value.x, legendPosition.value.y] : [])].every(Number.isFinite)) {
+    return { error: 'Введите координаты и ширину легенды от 30 до 1000 мм.' }
+  }
   const settings: PrintSettings = {
     format: format.value, orientation: orientation.value, preferredOrientation: preferredOrientation.value,
     marginMm: Number(margin), denominator: mode.value === 'manual' ? denominator : null,
     legend: legend.value, grid: grid.value, north: north.value, northAngle: Number.isFinite(heading) ? heading : 0,
     monochrome: monochrome.value, balance: balance.value,
+    legendPlacement: legendPlacement.value, legendWidthMm: legendWidthMm.value,
+    planOffset: { ...planOffset.value },
+    ...(legendPosition.value ? { legendPosition: { ...legendPosition.value } } : {}),
     ...(stampEnabled.value ? { stamp: { ...stamp.value } } : {}),
   }
   return { settings }
@@ -68,6 +84,63 @@ const pdfUrl = computed(() => readyPdf.value?.sheet === sheet.value ? readyPdf.v
 const warning = computed(() => settingsCheck.value.error || assetError.value || sheet.value?.error || pdfError.value)
 const fileName = computed(() => `${props.project.title.replace(/[\\/:*?"<>|]/gu, '_') || 'План участка'}.pdf`)
 
+function paperPoint(event: PointerEvent) {
+  const matrix = preview.value?.getScreenCTM()
+  if (!matrix) return
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+}
+
+function lockScale() {
+  if (!sheet.value) return
+  denominatorText.value = String(sheet.value.denominator)
+  if (orientation.value === 'auto') orientation.value = sheet.value.orientation
+  mode.value = 'manual'
+}
+
+function startMove(event: PointerEvent) {
+  if (event.button !== 0 || !sheet.value) return
+  const point = paperPoint(event)
+  if (!point) return
+  const target = legendPlacement.value === 'free' && legend.value ? moveTarget.value : 'plan'
+  if (target === 'legend' && !sheet.value.legendArea) return
+  const area = sheet.value.legendArea
+  const origin = target === 'plan' ? planOffset.value : legendPosition.value ?? { x: area!.left, y: area!.top }
+  drag = { pointerId: event.pointerId, x: point.x, y: point.y, origin: { ...origin }, target }
+  lockScale()
+  dragging.value = true
+  preview.value?.setPointerCapture(event.pointerId)
+  event.preventDefault()
+}
+
+function moveBlock(event: PointerEvent) {
+  if (!drag || drag.pointerId !== event.pointerId) return
+  const point = paperPoint(event)
+  if (!point) return
+  const position = { x: Math.round((drag.origin.x + point.x - drag.x) * 10) / 10,
+    y: Math.round((drag.origin.y + point.y - drag.y) * 10) / 10 }
+  if (drag.target === 'plan') planOffset.value = position
+  else legendPosition.value = position
+}
+
+function endMove(event: PointerEvent) {
+  if (!drag || drag.pointerId !== event.pointerId) return
+  drag = undefined
+  dragging.value = false
+  if (preview.value?.hasPointerCapture(event.pointerId)) preview.value.releasePointerCapture(event.pointerId)
+}
+
+function resetPlacement() {
+  planOffset.value = { x: 0, y: 0 }
+  legendPosition.value = undefined
+}
+
+function setLegendCoordinate(axis: 'x' | 'y', event: Event) {
+  const area = sheet.value?.legendArea
+  if (!area) return
+  legendPosition.value = { ...(legendPosition.value ?? { x: area.left, y: area.top }),
+    [axis]: Number((event.target as HTMLInputElement).value) }
+}
+
 function closePanel() {
   dialog.value?.close()
   emit('close')
@@ -77,11 +150,11 @@ watch(settingsCheck, ({ settings }) => {
   if (settings) emit('settings', settings)
 })
 
-watch(sheet, async (current, _, onCleanup) => {
+watch([sheet, dragging], async ([current], _, onCleanup) => {
   if (readyPdf.value) URL.revokeObjectURL(readyPdf.value.url)
   readyPdf.value = undefined
   pdfError.value = ''
-  if (!current?.fits || !fontBytes.value) return
+  if (!current?.fits || !fontBytes.value || dragging.value) return
 
   let currentRequest = true
   onCleanup(() => { currentRequest = false })
@@ -226,6 +299,78 @@ onUnmounted(() => {
           </datalist>
         </label>
 
+        <details open>
+          <summary>Размещение на листе</summary>
+          <div class="drawing-actions">
+            <label
+              v-if="legend"
+              class="field"
+            >Размещение легенды
+              <select v-model="legendPlacement">
+                <option value="below">Под планом</option>
+                <option value="free">Свободное размещение</option>
+              </select>
+            </label>
+            <template v-if="legend && legendPlacement === 'free'">
+              <label class="field">Перемещать на листе
+                <select v-model="moveTarget">
+                  <option value="legend">Легенду</option>
+                  <option value="plan">Рисунок</option>
+                </select>
+              </label>
+              <label class="field">Ширина легенды, мм<input
+                v-model.number="legendWidthMm"
+                type="number"
+                min="30"
+                max="1000"
+                step="1"
+              ></label>
+              <div
+                v-if="sheet?.legendArea"
+                class="print-coordinates"
+              >
+                <label class="field">Легенда X, мм<input
+                  type="number"
+                  step="1"
+                  :value="legendPosition?.x ?? sheet.legendArea.left"
+                  @focus="lockScale"
+                  @input="setLegendCoordinate('x', $event)"
+                ></label>
+                <label class="field">Легенда Y, мм<input
+                  type="number"
+                  step="1"
+                  :value="legendPosition?.y ?? sheet.legendArea.top"
+                  @focus="lockScale"
+                  @input="setLegendCoordinate('y', $event)"
+                ></label>
+              </div>
+            </template>
+            <div class="print-coordinates">
+              <label class="field">Сдвиг рисунка X, мм<input
+                v-model.number="planOffset.x"
+                type="number"
+                step="1"
+                @focus="lockScale"
+              ></label>
+              <label class="field">Сдвиг рисунка Y, мм<input
+                v-model.number="planOffset.y"
+                type="number"
+                step="1"
+                @focus="lockScale"
+              ></label>
+            </div>
+            <p class="print-placement-hint">
+              Тяните выбранный блок в предпросмотре. Координаты заданы в миллиметрах листа, X — вправо, Y — вниз.
+            </p>
+            <button
+              type="button"
+              @click="resetPlacement"
+            >
+              Сбросить размещение
+            </button>
+          </div>
+        </details>
+
         <details>
           <summary>Состав листа</summary>
           <div class="drawing-actions">
@@ -303,9 +448,16 @@ onUnmounted(() => {
       <div class="print-preview">
         <svg
           v-if="sheet"
+          ref="preview"
+          class="print-movable"
           :viewBox="`0 0 ${sheet.width} ${sheet.height}`"
           role="img"
           aria-label="Предпросмотр печатного листа"
+          @pointerdown="startMove"
+          @pointermove="moveBlock"
+          @pointerup="endMove"
+          @pointercancel="endMove"
+          @lostpointercapture="endMove"
         >
           <defs>
             <clipPath id="print-plan-overflow">
@@ -352,6 +504,19 @@ onUnmounted(() => {
               overflow
             />
           </g>
+          <PrintMarkView
+            v-for="(mark, index) in sheet.legendMarks"
+            :key="`legend${index}`"
+            :mark="mark"
+          />
+          <rect
+            v-if="legend && legendPlacement === 'free' && moveTarget === 'legend' && sheet.legendArea"
+            class="print-block-guide"
+            :x="sheet.legendArea.left"
+            :y="sheet.legendArea.top"
+            :width="sheet.legendArea.width"
+            :height="sheet.legendArea.height"
+          />
         </svg>
         <p v-else-if="!warning">
           Подготовка предпросмотра…
@@ -415,6 +580,12 @@ onUnmounted(() => {
   background: var(--bg);
 }
 .print-preview svg { display: block; width: 100%; height: 100%; font-family: "Noto Sans Print", sans-serif; }
+.print-movable { cursor: grab; touch-action: none; user-select: none; }
+.print-movable:active { cursor: grabbing; }
+.print-coordinates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.print-coordinates input { width: 100%; min-width: 0; box-sizing: border-box; }
+.print-placement-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.print-block-guide { fill: none; stroke: #497faf; stroke-width: .35; stroke-dasharray: 2 1; pointer-events: none; }
 .print-margin { fill: none; stroke: #bac8ba; stroke-width: .25; stroke-dasharray: 1.2 1.2; }
 
 @media (max-width: 700px) {

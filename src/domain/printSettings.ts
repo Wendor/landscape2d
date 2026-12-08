@@ -7,6 +7,10 @@ export interface PrintSettings {
   preferredOrientation: Orientation
   marginMm: number
   denominator: number | null
+  legendPlacement?: 'below' | 'free'
+  legendPosition?: { x: number; y: number }
+  legendWidthMm?: number
+  planOffset?: { x: number; y: number }
   legend: boolean
   grid: boolean
   north: boolean
